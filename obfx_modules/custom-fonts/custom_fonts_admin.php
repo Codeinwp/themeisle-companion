@@ -405,6 +405,17 @@ class Custom_Fonts_Admin {
 	}
 
 	/**
+	 * Sanitize the stored file of a new SVG attachment.
+	 *
+	 * @param int $attachment_id Attachment ID.
+	 *
+	 * @return void
+	 */
+	public function sanitize_new_attachment( $attachment_id ) {
+		Orbit_Fox_Svg_Compatibility::sanitize_attachment_file( (int) $attachment_id, array( $this, 'check_svg_and_sanitize' ) );
+	}
+
+	/**
 	 * Check if the file is an SVG, if so handle appropriately
 	 *
 	 * @param array $file An array of data for a single file.
@@ -417,8 +428,15 @@ class Custom_Fonts_Admin {
 			return $file;
 		}
 
+		// By name, not content: some writers store the file without sniffing it.
 		$file_name   = isset( $file['name'] ) ? $file['name'] : '';
-		$wp_filetype = wp_check_filetype_and_ext( $file['tmp_name'], $file_name );
+		$wp_filetype = wp_check_filetype(
+			$file_name,
+			array(
+				'svg'  => 'image/svg+xml',
+				'svgz' => 'image/svg+xml',
+			)
+		);
 		$type        = ! empty( $wp_filetype['type'] ) ? $wp_filetype['type'] : '';
 
 		if ( 'image/svg+xml' === $type ) {

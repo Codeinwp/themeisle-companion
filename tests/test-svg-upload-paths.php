@@ -12,8 +12,6 @@ class Test_Svg_Upload_Paths extends WP_UnitTestCase {
 
 	const MALICIOUS_SVG = '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script><circle r="5"/></svg>';
 
-	const CLEAN_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><circle r="5"/></svg>';
-
 	/**
 	 * @var list<string>
 	 */
@@ -91,50 +89,183 @@ class Test_Svg_Upload_Paths extends WP_UnitTestCase {
 	}
 
 	/**
-	 * @dataProvider svg_modules
+	 * Unsafe SVG payloads, per module, as an XML-RPC client would send them.
+	 *
+	 * @return array<string, array{0: class-string<Orbit_Fox_Module_Abstract>, 1: string, 2: string, 3: string}>
 	 */
-	public function test_upload_bits_refuses_svg_the_sanitizer_would_change( string $module_class ): void {
-		$this->enable_module( $module_class );
-
-		$upload = wp_upload_bits( 'upload-bits.svg', null, self::MALICIOUS_SVG );
-		if ( ! empty( $upload['file'] ) ) {
-			$this->files[] = $upload['file'];
+	public function xmlrpc_payloads(): array {
+		$attlist = '<!DOCTYPE svg [<!ATTLIST svg onload CDATA "alert(1)">]><svg xmlns="http://www.w3.org/2000/svg"><circle r="5"/></svg>';
+		$cases   = array();
+		foreach ( $this->svg_modules() as $label => $module ) {
+			$cases[ $label . ': script' ]           = array( $module[0], 'xmlrpc.svg', 'image/svg+xml', self::MALICIOUS_SVG );
+			$cases[ $label . ': attlist default' ]  = array( $module[0], 'xmlrpc.svg', 'image/svg+xml', $attlist );
+			$cases[ $label . ': claimed png type' ] = array( $module[0], 'xmlrpc.svg', 'image/png', self::MALICIOUS_SVG );
 		}
 
-		$this->assertSame( 'This SVG can not be sanitized!', $upload['error'] );
+		return $cases;
+	}
+
+	/**
+	 * @dataProvider xmlrpc_payloads
+	 */
+	public function test_xmlrpc_media_upload_stores_sanitized_svg( string $module_class, string $name, string $type, string $bits ): void {
+		$this->enable_module( $module_class );
+
+		$file = get_attached_file( $this->xmlrpc_upload( $name, $type, $bits ) );
+
+		$this->assertSanitizedFile( $file );
+		$this->assertStringNotContainsString( 'onload', $this->read_svg( $file ) );
 	}
 
 	/**
 	 * @dataProvider svg_modules
 	 */
-	public function test_upload_bits_stores_svg_the_sanitizer_leaves_unchanged( string $module_class ): void {
+	public function test_xmlrpc_media_upload_keeps_legacy_illustrator_svg( string $module_class ): void {
 		$this->enable_module( $module_class );
 
-		$upload        = wp_upload_bits( 'upload-bits-clean.svg', null, self::CLEAN_SVG );
-		$this->files[] = $upload['file'];
+		$legacy = '<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd" [
+	<!ENTITY ns_svg "http://www.w3.org/2000/svg">
+	<!ENTITY ns_xlink "http://www.w3.org/1999/xlink">
+]>
+<svg xmlns="&ns_svg;" xmlns:xlink="&ns_xlink;" width="100" height="100"><circle r="5"/></svg>';
 
-		$this->assertFalse( $upload['error'] );
-		$this->assertSame( self::CLEAN_SVG, file_get_contents( $upload['file'] ) );
+		$file   = get_attached_file( $this->xmlrpc_upload( 'legacy.svg', 'image/svg+xml', $legacy ) );
+		$stored = $this->read_svg( $file );
+
+		$this->assertSanitizedFile( $file );
+		$this->assertStringContainsString( 'xmlns="http://www.w3.org/2000/svg"', $stored );
+		$this->assertStringNotContainsString( '<!DOCTYPE', $stored );
 	}
 
-	public function test_upload_bits_refuses_unsafe_gzipped_svg(): void {
+	/**
+	 * Importers such as WordPress Importer copy the file into uploads and only then insert the attachment.
+	 *
+	 * @dataProvider svg_modules
+	 */
+	public function test_copied_attachment_file_is_sanitized( string $module_class ): void {
+		$this->enable_module( $module_class );
+
+		$file = wp_upload_dir()['path'] . '/' . wp_unique_filename( wp_upload_dir()['path'], 'imported.svg' );
+		file_put_contents( $file, self::MALICIOUS_SVG );
+		wp_insert_attachment( array( 'post_mime_type' => 'image/svg+xml' ), $file );
+
+		$this->assertSanitizedFile( $file );
+	}
+
+	public function test_copied_svgz_attachment_file_is_sanitized(): void {
 		$this->enable_module( 'Svg_Uploads_OBFX_Module' );
 
-		$upload = wp_upload_bits( 'upload-bits.svgz', null, gzencode( self::MALICIOUS_SVG ) );
-		if ( ! empty( $upload['file'] ) ) {
-			$this->files[] = $upload['file'];
+		$file = wp_upload_dir()['path'] . '/' . wp_unique_filename( wp_upload_dir()['path'], 'imported.svgz' );
+		file_put_contents( $file, gzencode( self::MALICIOUS_SVG ) );
+		wp_insert_attachment( array( 'post_mime_type' => 'image/svg+xml' ), $file );
+
+		$this->assertSanitizedFile( $file );
+	}
+
+	/**
+	 * @dataProvider svg_modules
+	 */
+	public function test_attachment_file_the_sanitizer_rejects_is_deleted( string $module_class ): void {
+		$this->enable_module( $module_class );
+
+		$file          = wp_upload_dir()['path'] . '/' . wp_unique_filename( wp_upload_dir()['path'], 'broken.svg' );
+		$this->files[] = $file;
+		file_put_contents( $file, '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script>' );
+		wp_insert_attachment( array( 'post_mime_type' => 'image/svg+xml' ), $file );
+
+		$this->assertFalse( file_exists( $file ) );
+	}
+
+	public function test_font_face_upload_stores_sanitized_svg(): void {
+		if ( ! class_exists( 'WP_REST_Font_Faces_Controller' ) ) {
+			$this->markTestSkipped( 'The font library REST routes need WordPress 6.5.' );
 		}
 
-		$this->assertSame( 'This SVG can not be sanitized!', $upload['error'] );
+		$this->enable_module( 'Svg_Uploads_OBFX_Module' );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		// Core uses this action instead of wp_handle_upload under unit tests.
+		add_filter(
+			'wp_handle_mock_upload_prefilter',
+			function ( $file ) {
+				return apply_filters( 'wp_handle_upload_prefilter', $file );
+			}
+		);
+
+		$family_id = self::factory()->post->create(
+			array(
+				'post_type'    => 'wp_font_family',
+				'post_status'  => 'publish',
+				'post_title'   => 'Test Family',
+				'post_content' => wp_json_encode( array( 'fontFamily' => '"Test Family"' ) ),
+			)
+		);
+		$tmp_name  = wp_tempnam( 'font.svg' );
+		file_put_contents( $tmp_name, self::MALICIOUS_SVG );
+
+		$request = new WP_REST_Request( 'POST', '/wp/v2/font-families/' . $family_id . '/font-faces' );
+		$request->set_param( 'theme_json_version', WP_REST_Font_Faces_Controller::LATEST_THEME_JSON_VERSION_SUPPORTED );
+		$request->set_param(
+			'font_face_settings',
+			wp_json_encode(
+				array(
+					'fontFamily' => '"Test Family"',
+					'src'        => 'file-0',
+				)
+			)
+		);
+		$request->set_file_params(
+			array(
+				'file-0' => array(
+					'name'     => 'font.svg',
+					'type'     => 'image/svg+xml',
+					'tmp_name' => $tmp_name,
+					'error'    => 0,
+					'size'     => filesize( $tmp_name ),
+				),
+			)
+		);
+		$response = rest_do_request( $request );
+
+		$this->assertSame( 201, $response->get_status(), wp_json_encode( $response->get_data() ) );
+
+		$this->assertSanitizedFile( wp_get_font_dir()['path'] . '/' . wp_basename( $response->get_data()['font_face_settings']['src'] ) );
 	}
 
-	public function test_upload_bits_keeps_empty_placeholder_files(): void {
-		$this->enable_module( 'Svg_Uploads_OBFX_Module' );
+	/**
+	 * Upload through XML-RPC metaWeblog.newMediaObject as an Author, which writes with wp_upload_bits().
+	 *
+	 * @return int Attachment ID.
+	 */
+	private function xmlrpc_upload( string $name, string $type, string $bits ): int {
+		require_once ABSPATH . WPINC . '/class-IXR.php';
+		require_once ABSPATH . WPINC . '/class-wp-xmlrpc-server.php';
 
-		$upload        = wp_upload_bits( 'placeholder.svg', null, '' );
-		$this->files[] = $upload['file'];
+		self::factory()->user->create(
+			array(
+				'role'       => 'author',
+				'user_login' => 'xmlrpc_author',
+				'user_pass'  => 'xmlrpc_author',
+			)
+		);
 
-		$this->assertFalse( $upload['error'] );
+		$server = new wp_xmlrpc_server();
+		$result = $server->mw_newMediaObject(
+			array(
+				1,
+				'xmlrpc_author',
+				'xmlrpc_author',
+				array(
+					'name' => $name,
+					'type' => $type,
+					'bits' => $bits,
+				),
+			)
+		);
+
+		$this->assertIsArray( $result, $result instanceof IXR_Error ? $result->message : '' );
+
+		return (int) $result['id'];
 	}
 
 	/**
@@ -171,8 +302,14 @@ class Test_Svg_Upload_Paths extends WP_UnitTestCase {
 	private function assertSanitizedFile( string $file ): void {
 		$this->files[] = $file;
 
-		$stored = file_get_contents( $file );
+		$stored = $this->read_svg( $file );
 		$this->assertStringNotContainsString( '<script', $stored );
 		$this->assertStringContainsString( '<circle', $stored );
+	}
+
+	private function read_svg( string $file ): string {
+		$contents = file_get_contents( $file );
+
+		return 0 === strpos( $contents, "\x1f\x8b\x08" ) ? gzdecode( $contents ) : $contents;
 	}
 }

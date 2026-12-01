@@ -81,7 +81,7 @@ class Svg_Uploads_OBFX_Module extends Orbit_Fox_Module_Abstract {
 		$this->loader->add_filter( 'wp_prepare_attachment_for_js', $this, 'prepare_attachment_for_js', 10, 3 );
 		$this->loader->add_filter( 'wp_handle_upload_prefilter', $this, 'sanitize_uploaded_file' );
 		$this->loader->add_filter( 'wp_handle_sideload_prefilter', $this, 'sanitize_uploaded_file' );
-		$this->loader->add_filter( 'wp_upload_bits', 'Orbit_Fox_Svg_Compatibility', 'reject_unsafe_upload_bits' );
+		$this->loader->add_action( 'add_attachment', $this, 'sanitize_new_attachment' );
 		$this->loader->add_filter( 'wp_check_filetype_and_ext', $this, 'adjust_filetype_extension', 100, 4 );
 		$this->loader->add_filter( 'wp_generate_attachment_metadata', $this, 'generate_attachment_metadata', 10, 2 );
 	}
@@ -98,6 +98,17 @@ class Svg_Uploads_OBFX_Module extends Orbit_Fox_Module_Abstract {
 	}
 
 	/**
+	 * Sanitize the stored file of a new SVG attachment.
+	 *
+	 * @param int $attachment_id Attachment ID.
+	 *
+	 * @return void
+	 */
+	public function sanitize_new_attachment( $attachment_id ) {
+		Orbit_Fox_Svg_Compatibility::sanitize_attachment_file( (int) $attachment_id, array( $this, 'sanitize_uploaded_file' ) );
+	}
+
+	/**
 	 * Sanitize uploaded file.
 	 * 
 	 * @param array $file The file array.
@@ -109,7 +120,14 @@ class Svg_Uploads_OBFX_Module extends Orbit_Fox_Module_Abstract {
 			return $file;
 		}
 
-		$file_info  = wp_check_filetype( basename( isset( $file['name'] ) ? $file['name'] : '' ) );
+		// A fixed map, since some uploads (font files) swap the allowed mimes.
+		$file_info  = wp_check_filetype(
+			basename( isset( $file['name'] ) ? $file['name'] : '' ),
+			array(
+				'svg'  => 'image/svg+xml',
+				'svgz' => 'image/svg+xml',
+			)
+		);
 		$file_type  = $file_info['type'];
 		$mime_types = array( 'image/svg+xml', 'image/svg' );
 
