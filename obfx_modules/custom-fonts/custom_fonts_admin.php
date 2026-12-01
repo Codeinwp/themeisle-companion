@@ -412,7 +412,29 @@ class Custom_Fonts_Admin {
 	 * @return void
 	 */
 	public function sanitize_new_attachment( $attachment_id ) {
-		Orbit_Fox_Svg_Compatibility::sanitize_attachment_file( (int) $attachment_id, array( $this, 'check_svg_and_sanitize' ) );
+		Orbit_Fox_Svg_Compatibility::sanitize_attachment_file( (int) $attachment_id, $this->file_sanitizer() );
+	}
+
+	/**
+	 * Sanitize the SVG written by a wp_upload_bits() call.
+	 *
+	 * @param array{name: string, bits: string, time: string|null}|string $upload_bits Upload data, or an earlier callback's error message.
+	 *
+	 * @return array{name: string, bits: string, time: string|null}|string Unchanged.
+	 */
+	public function sanitize_upload_bits_file( $upload_bits ) {
+		return Orbit_Fox_Svg_Compatibility::sanitize_upload_bits_file( $upload_bits, $this->file_sanitizer() );
+	}
+
+	/**
+	 * Sanitizer for files already stored in uploads.
+	 *
+	 * @return callable(string): bool
+	 */
+	private function file_sanitizer() {
+		return function ( $file ) {
+			return (bool) $this->sanitize_svg( $file );
+		};
 	}
 
 	/**
@@ -428,18 +450,9 @@ class Custom_Fonts_Admin {
 			return $file;
 		}
 
-		// By name, not content: some writers store the file without sniffing it.
-		$file_name   = isset( $file['name'] ) ? $file['name'] : '';
-		$wp_filetype = wp_check_filetype(
-			$file_name,
-			array(
-				'svg'  => 'image/svg+xml',
-				'svgz' => 'image/svg+xml',
-			)
-		);
-		$type        = ! empty( $wp_filetype['type'] ) ? $wp_filetype['type'] : '';
+		$file_name = isset( $file['name'] ) ? $file['name'] : '';
 
-		if ( 'image/svg+xml' === $type ) {
+		if ( Orbit_Fox_Svg_Compatibility::is_svg_name( $file_name ) ) {
 			if ( ! current_user_can( 'upload_files' ) ) {
 				$file['error'] = 'Invalid';
 				return $file;

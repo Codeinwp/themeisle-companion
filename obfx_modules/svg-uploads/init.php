@@ -82,6 +82,7 @@ class Svg_Uploads_OBFX_Module extends Orbit_Fox_Module_Abstract {
 		$this->loader->add_filter( 'wp_handle_upload_prefilter', $this, 'sanitize_uploaded_file' );
 		$this->loader->add_filter( 'wp_handle_sideload_prefilter', $this, 'sanitize_uploaded_file' );
 		$this->loader->add_action( 'add_attachment', $this, 'sanitize_new_attachment' );
+		$this->loader->add_filter( 'wp_upload_bits', $this, 'sanitize_upload_bits_file' );
 		$this->loader->add_filter( 'wp_check_filetype_and_ext', $this, 'adjust_filetype_extension', 100, 4 );
 		$this->loader->add_filter( 'wp_generate_attachment_metadata', $this, 'generate_attachment_metadata', 10, 2 );
 	}
@@ -105,7 +106,29 @@ class Svg_Uploads_OBFX_Module extends Orbit_Fox_Module_Abstract {
 	 * @return void
 	 */
 	public function sanitize_new_attachment( $attachment_id ) {
-		Orbit_Fox_Svg_Compatibility::sanitize_attachment_file( (int) $attachment_id, array( $this, 'sanitize_uploaded_file' ) );
+		Orbit_Fox_Svg_Compatibility::sanitize_attachment_file( (int) $attachment_id, $this->file_sanitizer() );
+	}
+
+	/**
+	 * Sanitize the SVG written by a wp_upload_bits() call.
+	 *
+	 * @param array{name: string, bits: string, time: string|null}|string $upload_bits Upload data, or an earlier callback's error message.
+	 *
+	 * @return array{name: string, bits: string, time: string|null}|string Unchanged.
+	 */
+	public function sanitize_upload_bits_file( $upload_bits ) {
+		return Orbit_Fox_Svg_Compatibility::sanitize_upload_bits_file( $upload_bits, $this->file_sanitizer() );
+	}
+
+	/**
+	 * Sanitizer for files already stored in uploads.
+	 *
+	 * @return callable(string): bool
+	 */
+	private function file_sanitizer() {
+		return function ( $file ) {
+			return $this->sanitize( $file );
+		};
 	}
 
 	/**
@@ -120,18 +143,7 @@ class Svg_Uploads_OBFX_Module extends Orbit_Fox_Module_Abstract {
 			return $file;
 		}
 
-		// A fixed map, since some uploads (font files) swap the allowed mimes.
-		$file_info  = wp_check_filetype(
-			basename( isset( $file['name'] ) ? $file['name'] : '' ),
-			array(
-				'svg'  => 'image/svg+xml',
-				'svgz' => 'image/svg+xml',
-			)
-		);
-		$file_type  = $file_info['type'];
-		$mime_types = array( 'image/svg+xml', 'image/svg' );
-
-		if ( ! in_array( $file_type, $mime_types, true ) ) {
+		if ( ! Orbit_Fox_Svg_Compatibility::is_svg_name( basename( isset( $file['name'] ) ? $file['name'] : '' ) ) ) {
 			return $file;
 		}
 

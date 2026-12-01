@@ -139,6 +139,43 @@ class Test_Svg_Upload_Paths extends WP_UnitTestCase {
 	}
 
 	/**
+	 * XML-RPC writes the file before checking the parent post, so a denied upload leaves it without an attachment.
+	 *
+	 * @dataProvider svg_modules
+	 */
+	public function test_xmlrpc_upload_denied_after_write_leaves_sanitized_svg( string $module_class ): void {
+		remove_all_actions( 'shutdown' );
+		$this->enable_module( $module_class );
+
+		$other_post = self::factory()->post->create( array( 'post_author' => self::factory()->user->create( array( 'role' => 'editor' ) ) ) );
+		$file       = wp_upload_dir()['path'] . '/' . wp_unique_filename( wp_upload_dir()['path'], 'denied.svg' );
+
+		$result = $this->xmlrpc_new_media_object( 'denied.svg', 'image/svg+xml', self::MALICIOUS_SVG, $other_post );
+		do_action( 'shutdown' );
+
+		$this->assertInstanceOf( 'IXR_Error', $result );
+		$this->assertSame( 401, $result->code );
+		$this->assertSanitizedFile( $file );
+	}
+
+	/**
+	 * WP-CLI imports run with no current user unless --user is given.
+	 *
+	 * @dataProvider svg_modules
+	 */
+	public function test_copied_clean_svg_is_kept_without_current_user( string $module_class ): void {
+		$this->enable_module( $module_class );
+		wp_set_current_user( 0 );
+
+		$file          = wp_upload_dir()['path'] . '/' . wp_unique_filename( wp_upload_dir()['path'], 'cli-import.svg' );
+		$this->files[] = $file;
+		file_put_contents( $file, '<svg xmlns="http://www.w3.org/2000/svg"><circle r="5"/></svg>' );
+		wp_insert_attachment( array( 'post_mime_type' => 'image/svg+xml' ), $file );
+
+		$this->assertSanitizedFile( $file );
+	}
+
+	/**
 	 * Importers such as WordPress Importer copy the file into uploads and only then insert the attachment.
 	 *
 	 * @dataProvider svg_modules
@@ -238,6 +275,19 @@ class Test_Svg_Upload_Paths extends WP_UnitTestCase {
 	 * @return int Attachment ID.
 	 */
 	private function xmlrpc_upload( string $name, string $type, string $bits ): int {
+		$result = $this->xmlrpc_new_media_object( $name, $type, $bits );
+
+		$this->assertIsArray( $result, $result instanceof IXR_Error ? $result->message : '' );
+
+		return (int) $result['id'];
+	}
+
+	/**
+	 * Call XML-RPC metaWeblog.newMediaObject as an Author.
+	 *
+	 * @return array<string, mixed>|IXR_Error
+	 */
+	private function xmlrpc_new_media_object( string $name, string $type, string $bits, int $post_id = 0 ) {
 		require_once ABSPATH . WPINC . '/class-IXR.php';
 		require_once ABSPATH . WPINC . '/class-wp-xmlrpc-server.php';
 
@@ -250,22 +300,20 @@ class Test_Svg_Upload_Paths extends WP_UnitTestCase {
 		);
 
 		$server = new wp_xmlrpc_server();
-		$result = $server->mw_newMediaObject(
+
+		return $server->mw_newMediaObject(
 			array(
 				1,
 				'xmlrpc_author',
 				'xmlrpc_author',
 				array(
-					'name' => $name,
-					'type' => $type,
-					'bits' => $bits,
+					'name'    => $name,
+					'type'    => $type,
+					'bits'    => $bits,
+					'post_id' => $post_id,
 				),
 			)
 		);
-
-		$this->assertIsArray( $result, $result instanceof IXR_Error ? $result->message : '' );
-
-		return (int) $result['id'];
 	}
 
 	/**

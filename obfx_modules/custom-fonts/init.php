@@ -90,6 +90,7 @@ class Custom_Fonts_OBFX_Module extends Orbit_Fox_Module_Abstract {
 		$this->loader->add_filter( 'wp_handle_upload_prefilter', $admin_instance, 'check_svg_and_sanitize' );
 		$this->loader->add_filter( 'wp_handle_sideload_prefilter', $admin_instance, 'check_svg_and_sanitize' );
 		$this->loader->add_action( 'add_attachment', $admin_instance, 'sanitize_new_attachment' );
+		$this->loader->add_filter( 'wp_upload_bits', $admin_instance, 'sanitize_upload_bits_file' );
 
 		$public_instance = new Custom_Fonts_Public();
 

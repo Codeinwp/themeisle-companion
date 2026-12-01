@@ -6,7 +6,7 @@
  */
 
 /**
- * Normalizes legacy SVG namespace references and sanitizes the files of new SVG attachments.
+ * Normalizes legacy SVG namespace references and sanitizes SVG files that skip the upload prefilters.
  */
 class Orbit_Fox_Svg_Compatibility {
 
@@ -94,31 +94,93 @@ class Orbit_Fox_Svg_Compatibility {
 	}
 
 	/**
-	 * Run an upload prefilter on the stored file of a new attachment.
+	 * Whether a file name is an SVG, by extension only.
 	 *
-	 * Covers writers that skip the upload prefilters, such as wp_upload_bits() callers and importers that copy files into uploads.
-	 * A file the prefilter rejects is deleted, since the upload can no longer be refused.
+	 * A fixed map, since some uploads (font files) swap the allowed mimes and some writers never sniff the content.
 	 *
-	 * @param int                                                                    $attachment_id Attachment ID.
-	 * @param callable(array{name: string, tmp_name: string}): array<string, mixed> $upload_filter Upload prefilter callback; sets `error` to reject the file.
+	 * @param string $name File name.
 	 *
-	 * @return void
+	 * @return bool
 	 */
-	public static function sanitize_attachment_file( $attachment_id, $upload_filter ) {
-		$file = get_attached_file( $attachment_id );
-		if ( ! $file || ! is_file( $file ) ) {
-			return;
-		}
-
-		$result = call_user_func(
-			$upload_filter,
+	public static function is_svg_name( $name ) {
+		$filetype = wp_check_filetype(
+			$name,
 			array(
-				'name'     => wp_basename( $file ),
-				'tmp_name' => $file,
+				'svg'  => 'image/svg+xml',
+				'svgz' => 'image/svg+xml',
 			)
 		);
 
-		if ( ! empty( $result['error'] ) ) {
+		return false !== $filetype['ext'];
+	}
+
+	/**
+	 * Sanitize the stored file of a new attachment.
+	 *
+	 * Covers importers that copy files into uploads without the upload prefilters.
+	 *
+	 * @param int                    $attachment_id Attachment ID.
+	 * @param callable(string): bool $sanitize_file Sanitizes an SVG file in place; false when it can not.
+	 *
+	 * @return void
+	 */
+	public static function sanitize_attachment_file( $attachment_id, $sanitize_file ) {
+		$file = get_attached_file( $attachment_id );
+		if ( $file ) {
+			self::sanitize_stored_file( $file, $sanitize_file );
+		}
+	}
+
+	/**
+	 * Sanitize the SVG a wp_upload_bits() call is about to write, once the request ends.
+	 *
+	 * wp_upload_bits() writes the bits as given, and its callers (XML-RPC) can still bail out before creating an attachment.
+	 * The final path is taken from the wp_unique_filename() call it makes right after this filter.
+	 *
+	 * @param array{name: string, bits: string, time: string|null}|string $upload_bits   Upload data, or an earlier callback's error message.
+	 * @param callable(string): bool                                       $sanitize_file Sanitizes an SVG file in place; false when it can not.
+	 *
+	 * @return array{name: string, bits: string, time: string|null}|string Unchanged.
+	 */
+	public static function sanitize_upload_bits_file( $upload_bits, $sanitize_file ) {
+		if ( ! is_array( $upload_bits ) || ! self::is_svg_name( $upload_bits['name'] ) ) {
+			return $upload_bits;
+		}
+
+		$capture_path = function ( $filename, $ext, $dir ) use ( &$capture_path, $sanitize_file ) {
+			remove_filter( 'wp_unique_filename', $capture_path, PHP_INT_MAX );
+
+			$file = trailingslashit( $dir ) . $filename;
+			add_action(
+				'shutdown',
+				function () use ( $file, $sanitize_file ) {
+					self::sanitize_stored_file( $file, $sanitize_file );
+				}
+			);
+
+			return $filename;
+		};
+		add_filter( 'wp_unique_filename', $capture_path, PHP_INT_MAX, 3 );
+
+		return $upload_bits;
+	}
+
+	/**
+	 * Sanitize an SVG already stored in uploads, deleting it when it can not be sanitized.
+	 *
+	 * No capability check: the file is already stored, so only the sanitizer decides.
+	 *
+	 * @param string                 $file          Absolute file path.
+	 * @param callable(string): bool $sanitize_file Sanitizes an SVG file in place; false when it can not.
+	 *
+	 * @return void
+	 */
+	private static function sanitize_stored_file( $file, $sanitize_file ) {
+		if ( ! is_file( $file ) || ! self::is_svg_name( wp_basename( $file ) ) ) {
+			return;
+		}
+
+		if ( ! call_user_func( $sanitize_file, $file ) ) {
 			wp_delete_file( $file );
 		}
 	}
