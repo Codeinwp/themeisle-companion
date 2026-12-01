@@ -52,6 +52,7 @@ class Test_Svg_Upload_Paths extends WP_UnitTestCase {
 	 */
 	public function test_raw_body_rest_upload_stores_sanitized_svg( string $module_class ): void {
 		$this->enable_module( $module_class );
+		$this->sniff_svg_as_svg();
 
 		$request = new WP_REST_Request( 'POST', '/wp/v2/media' );
 		$request->set_header( 'Content-Type', 'image/svg+xml' );
@@ -71,6 +72,7 @@ class Test_Svg_Upload_Paths extends WP_UnitTestCase {
 	 */
 	public function test_media_sideload_stores_sanitized_svg( string $module_class ): void {
 		$this->enable_module( $module_class );
+		$this->sniff_svg_as_svg();
 
 		$tmp_name = wp_tempnam( 'sideload.svg' );
 		file_put_contents( $tmp_name, self::MALICIOUS_SVG );
@@ -79,7 +81,8 @@ class Test_Svg_Upload_Paths extends WP_UnitTestCase {
 			array(
 				'name'     => 'sideload.svg',
 				'tmp_name' => $tmp_name,
-			)
+			),
+			0
 		);
 
 		$this->assertIsInt( $attachment_id, is_wp_error( $attachment_id ) ? $attachment_id->get_error_message() : '' );
@@ -143,6 +146,26 @@ class Test_Svg_Upload_Paths extends WP_UnitTestCase {
 		$module->register_loader( $loader );
 		$module->hooks();
 		$loader->run();
+	}
+
+	/**
+	 * Core accepts an .svg only when fileinfo reports image/svg+xml, which depends on the host's libmagic.
+	 * Pin that result so the sanitizer is exercised on every host, as on the hosts where the bypass works.
+	 */
+	private function sniff_svg_as_svg(): void {
+		add_filter(
+			'wp_check_filetype_and_ext',
+			function ( $data, $file, $filename ) {
+				if ( '.svg' === substr( $filename, -4 ) ) {
+					$data['ext']  = 'svg';
+					$data['type'] = 'image/svg+xml';
+				}
+
+				return $data;
+			},
+			5,
+			3
+		);
 	}
 
 	private function assertSanitizedFile( string $file ): void {
