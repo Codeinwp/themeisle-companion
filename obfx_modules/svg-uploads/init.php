@@ -80,6 +80,8 @@ class Svg_Uploads_OBFX_Module extends Orbit_Fox_Module_Abstract {
 		$this->loader->add_filter( 'upload_mimes', $this, 'add_svg_mime_type' );
 		$this->loader->add_filter( 'wp_prepare_attachment_for_js', $this, 'prepare_attachment_for_js', 10, 3 );
 		$this->loader->add_filter( 'wp_handle_upload_prefilter', $this, 'sanitize_uploaded_file' );
+		$this->loader->add_filter( 'wp_handle_sideload_prefilter', $this, 'sanitize_uploaded_file' );
+		$this->loader->add_filter( 'wp_upload_bits', 'Orbit_Fox_Svg_Compatibility', 'reject_unsafe_upload_bits' );
 		$this->loader->add_filter( 'wp_check_filetype_and_ext', $this, 'adjust_filetype_extension', 100, 4 );
 		$this->loader->add_filter( 'wp_generate_attachment_metadata', $this, 'generate_attachment_metadata', 10, 2 );
 	}

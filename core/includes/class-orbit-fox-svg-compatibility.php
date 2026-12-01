@@ -1,12 +1,12 @@
 <?php
 /**
- * Compatibility helpers for legacy SVG exports.
+ * Shared helpers for SVG uploads.
  *
  * @package Orbit_Fox
  */
 
 /**
- * Normalizes legacy SVG namespace references before sanitization.
+ * Normalizes legacy SVG namespace references and guards SVGs written through wp_upload_bits().
  */
 class Orbit_Fox_Svg_Compatibility {
 
@@ -91,6 +91,43 @@ class Orbit_Fox_Svg_Compatibility {
 		}
 
 		return $output . substr( $svg, $offset, $length - $offset );
+	}
+
+	/**
+	 * Refuse an SVG written through wp_upload_bits() unless the sanitizer would leave it unchanged.
+	 *
+	 * That path stores the bits as given and runs no upload prefilter, so an SVG can only be accepted or refused.
+	 *
+	 * @param array{name: string, bits: string, time: string|null}|string $upload_bits Upload data, or an earlier callback's error message.
+	 *
+	 * @return array{name: string, bits: string, time: string|null}|string
+	 */
+	public static function reject_unsafe_upload_bits( $upload_bits ) {
+		// Importers pass empty bits to reserve a filename.
+		if ( ! is_array( $upload_bits ) || empty( $upload_bits['bits'] ) ) {
+			return $upload_bits;
+		}
+
+		$svg_mimes = array(
+			'svg'  => 'image/svg+xml',
+			'svgz' => 'image/svg+xml',
+		);
+		$filetype  = wp_check_filetype( $upload_bits['name'], $svg_mimes );
+		if ( false === $filetype['ext'] ) {
+			return $upload_bits;
+		}
+
+		$svg = $upload_bits['bits'];
+		if ( 0 === strpos( $svg, "\x1f\x8b\x08" ) ) {
+			$svg = function_exists( 'gzdecode' ) ? gzdecode( $svg ) : false;
+		}
+
+		$sanitizer = new \enshrined\svgSanitize\Sanitizer();
+		if ( false === $svg || false === $sanitizer->sanitize( $svg ) || ! empty( $sanitizer->getXmlIssues() ) ) {
+			return __( 'This SVG can not be sanitized!', 'themeisle-companion' );
+		}
+
+		return $upload_bits;
 	}
 
 	/**
