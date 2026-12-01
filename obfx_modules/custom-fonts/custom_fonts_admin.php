@@ -427,6 +427,19 @@ class Custom_Fonts_Admin {
 	}
 
 	/**
+	 * Sanitize a temporary SVG when its type is checked, before it is copied into uploads.
+	 *
+	 * @param array{ext: string|false, type: string|false, proper_filename: string|false} $data     File type data.
+	 * @param string                                                                     $file     Full path to the file.
+	 * @param string                                                                     $filename File name.
+	 *
+	 * @return array{ext: string|false, type: string|false, proper_filename: string|false}
+	 */
+	public function sanitize_checked_temp_file( $data, $file, $filename ) {
+		return Orbit_Fox_Svg_Compatibility::sanitize_checked_temp_file( $data, $file, $filename, $this->file_sanitizer() );
+	}
+
+	/**
 	 * Sanitizer for files already stored in uploads.
 	 *
 	 * @return callable(string): bool

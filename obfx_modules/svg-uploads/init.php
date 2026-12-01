@@ -84,6 +84,8 @@ class Svg_Uploads_OBFX_Module extends Orbit_Fox_Module_Abstract {
 		$this->loader->add_action( 'add_attachment', $this, 'sanitize_new_attachment' );
 		$this->loader->add_filter( 'wp_upload_bits', $this, 'sanitize_upload_bits_file' );
 		$this->loader->add_filter( 'wp_check_filetype_and_ext', $this, 'adjust_filetype_extension', 100, 4 );
+		// After adjust_filetype_extension(), which would put back a type cleared for an unsanitizable file.
+		$this->loader->add_filter( 'wp_check_filetype_and_ext', $this, 'sanitize_checked_temp_file', 110, 3 );
 		$this->loader->add_filter( 'wp_generate_attachment_metadata', $this, 'generate_attachment_metadata', 10, 2 );
 	}
 
@@ -118,6 +120,19 @@ class Svg_Uploads_OBFX_Module extends Orbit_Fox_Module_Abstract {
 	 */
 	public function sanitize_upload_bits_file( $upload_bits ) {
 		return Orbit_Fox_Svg_Compatibility::sanitize_upload_bits_file( $upload_bits, $this->file_sanitizer() );
+	}
+
+	/**
+	 * Sanitize a temporary SVG when its type is checked, before it is copied into uploads.
+	 *
+	 * @param array{ext: string|false, type: string|false, proper_filename: string|false} $data     File type data.
+	 * @param string                                                                     $file     Full path to the file.
+	 * @param string                                                                     $filename File name.
+	 *
+	 * @return array{ext: string|false, type: string|false, proper_filename: string|false}
+	 */
+	public function sanitize_checked_temp_file( $data, $file, $filename ) {
+		return Orbit_Fox_Svg_Compatibility::sanitize_checked_temp_file( $data, $file, $filename, $this->file_sanitizer() );
 	}
 
 	/**

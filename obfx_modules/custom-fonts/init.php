@@ -91,6 +91,8 @@ class Custom_Fonts_OBFX_Module extends Orbit_Fox_Module_Abstract {
 		$this->loader->add_filter( 'wp_handle_sideload_prefilter', $admin_instance, 'check_svg_and_sanitize' );
 		$this->loader->add_action( 'add_attachment', $admin_instance, 'sanitize_new_attachment' );
 		$this->loader->add_filter( 'wp_upload_bits', $admin_instance, 'sanitize_upload_bits_file' );
+		// After SVG Uploads' type adjustment (priority 100), which would put back a cleared type.
+		$this->loader->add_filter( 'wp_check_filetype_and_ext', $admin_instance, 'sanitize_checked_temp_file', 110, 3 );
 
 		$public_instance = new Custom_Fonts_Public();
 

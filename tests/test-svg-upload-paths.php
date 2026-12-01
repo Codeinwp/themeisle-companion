@@ -101,6 +101,8 @@ class Test_Svg_Upload_Paths extends WP_UnitTestCase {
 			'redefined namespace'    => array( 'xmlrpc.svg', 'image/svg+xml', '<!DOCTYPE svg [<!ENTITY ns_svg "javascript:alert(1)">]><svg xmlns="http://www.w3.org/2000/svg"><a href="&ns_svg;"><circle r="5"/></a></svg>' ),
 			'stylesheet instruction' => array( 'xmlrpc.svg', 'image/svg+xml', '<?xml-stylesheet type="text/xsl" href="https://example.invalid/x.xsl"?><svg xmlns="http://www.w3.org/2000/svg"><circle r="5"/></svg>' ),
 			'php tag'                => array( 'xmlrpc.svg', 'image/svg+xml', '<svg xmlns="http://www.w3.org/2000/svg"><?php echo 1; ?><circle r="5"/></svg>' ),
+			'cdata fake comment'     => array( 'xmlrpc.svg', 'image/svg+xml', '<svg xmlns="http://www.w3.org/2000/svg"><text><![CDATA[<!--]]></text><script>alert(1)</script><text><![CDATA[-->]]></text><circle r="5"/></svg>' ),
+			'doctype fake comment'   => array( 'xmlrpc.svg', 'image/svg+xml', '<!DOCTYPE svg [<!ENTITY ns_svg "http://www.w3.org/2000/svg<!--"><!ATTLIST svg onload CDATA "alert(1)"><!ENTITY ns_xlink "-->">]><svg xmlns="http://www.w3.org/2000/svg"><circle r="5"/></svg>' ),
 		);
 
 		$cases = array();
@@ -178,6 +180,36 @@ class Test_Svg_Upload_Paths extends WP_UnitTestCase {
 
 		$this->assertInstanceOf( 'IXR_Error', $result );
 		$this->assertFalse( file_exists( $file ) );
+	}
+
+	/**
+	 * WordPress Importer checks the downloaded temp file's type, then copy()s it into uploads with no other hook.
+	 *
+	 * @dataProvider svg_modules
+	 */
+	public function test_temp_svg_is_sanitized_when_its_type_is_checked( string $module_class ): void {
+		$this->enable_module( $module_class );
+
+		$tmp_name      = wp_tempnam( 'import.svg' );
+		$this->files[] = $tmp_name;
+		file_put_contents( $tmp_name, self::MALICIOUS_SVG );
+
+		wp_check_filetype_and_ext( $tmp_name, 'import.svg' );
+
+		$this->assertSanitizedFile( $tmp_name );
+	}
+
+	public function test_unsanitizable_temp_svg_gets_no_type(): void {
+		$this->enable_module( 'Svg_Uploads_OBFX_Module' );
+
+		$tmp_name      = wp_tempnam( 'broken.svg' );
+		$this->files[] = $tmp_name;
+		file_put_contents( $tmp_name, '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script>' );
+
+		$filetype = wp_check_filetype_and_ext( $tmp_name, 'broken.svg' );
+
+		$this->assertFalse( $filetype['type'] );
+		$this->assertFalse( $filetype['ext'] );
 	}
 
 	/**

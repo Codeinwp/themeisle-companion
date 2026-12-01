@@ -178,6 +178,46 @@ class Orbit_Fox_Svg_Compatibility {
 	}
 
 	/**
+	 * Sanitize a temporary SVG in place when its type is checked, before the caller copies it into uploads.
+	 *
+	 * WordPress Importer checks the downloaded temp file this way, then copy()s it into uploads with no other hook.
+	 * A file the sanitizer rejects gets no type, so the caller refuses it.
+	 *
+	 * @param array{ext: string|false, type: string|false, proper_filename: string|false} $data          File type data.
+	 * @param string                                                                     $file          Full path to the file.
+	 * @param string                                                                     $filename      File name.
+	 * @param callable(string): bool                                                     $sanitize_file Sanitizes an SVG file in place; false when it can not.
+	 *
+	 * @return array{ext: string|false, type: string|false, proper_filename: string|false}
+	 */
+	public static function sanitize_checked_temp_file( $data, $file, $filename, $sanitize_file ) {
+		if ( ! self::is_svg_name( $filename ) || ! is_file( $file ) || ! self::is_in_temp_dir( $file ) ) {
+			return $data;
+		}
+
+		if ( ! call_user_func( $sanitize_file, $file ) ) {
+			$data['ext']  = false;
+			$data['type'] = false;
+		}
+
+		return $data;
+	}
+
+	/**
+	 * Whether a file sits inside the temp directory, after resolving symlinks.
+	 *
+	 * @param string $file File path.
+	 *
+	 * @return bool
+	 */
+	private static function is_in_temp_dir( $file ) {
+		$temp_dir = realpath( get_temp_dir() );
+		$path     = realpath( $file );
+
+		return false !== $temp_dir && false !== $path && 0 === strpos( wp_normalize_path( $path ), trailingslashit( wp_normalize_path( $temp_dir ) ) );
+	}
+
+	/**
 	 * Sanitize an SVG already stored in uploads, deleting it when it can not be sanitized.
 	 *
 	 * No capability check: the file is already stored, so only the sanitizer decides.
@@ -219,10 +259,57 @@ class Orbit_Fox_Svg_Compatibility {
 		}
 
 		// Comments are inert, but the sanitizer reports them.
-		$body      = preg_replace( '/<!--.*?-->/s', '', $body );
+		$body = self::strip_comments( $body );
+		if ( false === $body ) {
+			return false;
+		}
+
 		$sanitizer = new \enshrined\svgSanitize\Sanitizer();
 
 		return false !== $sanitizer->sanitize( self::resolve_legacy_namespace_entities( $body ) ) && array() === $sanitizer->getXmlIssues();
+	}
+
+	/**
+	 * Remove the comments an XML parser would see, keeping CDATA sections and quoted values intact.
+	 *
+	 * @param string $markup Markup from the root element on.
+	 *
+	 * @return string|false False when a comment, CDATA section or tag is not closed.
+	 */
+	private static function strip_comments( $markup ) {
+		$output = '';
+		$offset = 0;
+		while ( true ) {
+			$start = strpos( $markup, '<', $offset );
+			if ( false === $start ) {
+				return $output . substr( $markup, $offset );
+			}
+
+			$output .= substr( $markup, $offset, $start - $offset );
+
+			if ( '<!--' === substr( $markup, $start, 4 ) ) {
+				$end = strpos( $markup, '-->', $start + 4 );
+				if ( false === $end ) {
+					return false;
+				}
+				$offset = $end + 3;
+				continue;
+			}
+
+			if ( '<![CDATA[' === substr( $markup, $start, 9 ) ) {
+				$end = strpos( $markup, ']]>', $start + 9 );
+				$end = false === $end ? false : $end + 2;
+			} else {
+				$end = self::find_markup_end( $markup, $start + 1 );
+			}
+
+			if ( false === $end ) {
+				return false;
+			}
+
+			$output .= substr( $markup, $start, $end - $start + 1 );
+			$offset  = $end + 1;
+		}
 	}
 
 	/**
@@ -281,13 +368,15 @@ class Orbit_Fox_Svg_Compatibility {
 			return false;
 		}
 
-		$subset = isset( $matches[1] ) ? preg_replace( '/<!--.*?-->/s', '', $matches[1] ) : '';
+		// Read declarations in order, so a comment counts only where a parser would start one.
+		$subset = isset( $matches[1] ) ? $matches[1] : '';
 		$offset = 0;
-		while ( preg_match( '/\s*<!ENTITY\s+(\w+)\s+(["\'])(.*?)\2\s*>/A', $subset, $entity, 0, $offset ) ) {
-			if ( ! array_key_exists( $entity[1], self::LEGACY_NAMESPACES ) || self::LEGACY_NAMESPACES[ $entity[1] ] !== $entity[3] ) {
+		while ( preg_match( '/\s*(?:<!--.*?-->|<!ENTITY\s+(\w+)\s+(["\'])(.*?)\2\s*>)/As', $subset, $token, 0, $offset ) ) {
+			$is_entity = isset( $token[1] ) && '' !== $token[1];
+			if ( $is_entity && ( ! array_key_exists( $token[1], self::LEGACY_NAMESPACES ) || self::LEGACY_NAMESPACES[ $token[1] ] !== $token[3] ) ) {
 				return false;
 			}
-			$offset += strlen( $entity[0] );
+			$offset += strlen( $token[0] );
 		}
 
 		return '' === trim( substr( $subset, $offset ) );
