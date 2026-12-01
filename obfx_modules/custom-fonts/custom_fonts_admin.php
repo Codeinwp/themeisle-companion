@@ -416,11 +416,11 @@ class Custom_Fonts_Admin {
 	}
 
 	/**
-	 * Sanitize the SVG written by a wp_upload_bits() call.
+	 * Refuse SVG bits for wp_upload_bits() that are unsafe as given, and sanitize the written file once the request ends.
 	 *
 	 * @param array{name: string, bits: string, time: string|null}|string $upload_bits Upload data, or an earlier callback's error message.
 	 *
-	 * @return array{name: string, bits: string, time: string|null}|string Unchanged.
+	 * @return array{name: string, bits: string, time: string|null}|string The upload data unchanged, or an error message.
 	 */
 	public function sanitize_upload_bits_file( $upload_bits ) {
 		return Orbit_Fox_Svg_Compatibility::sanitize_upload_bits_file( $upload_bits, $this->file_sanitizer() );

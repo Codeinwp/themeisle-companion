@@ -11,6 +11,24 @@
 class Orbit_Fox_Svg_Compatibility {
 
 	/**
+	 * Namespace entities of older Adobe SVG exports, and the only values they may hold.
+	 *
+	 * @var array<string, string>
+	 */
+	const LEGACY_NAMESPACES = array(
+		'ns_svg'         => 'http://www.w3.org/2000/svg',
+		'ns_xlink'       => 'http://www.w3.org/1999/xlink',
+		'ns_extend'      => 'http://ns.adobe.com/Extensibility/1.0/',
+		'ns_ai'          => 'http://ns.adobe.com/AdobeIllustrator/10.0/',
+		'ns_graphs'      => 'http://ns.adobe.com/Graphs/1.0/',
+		'ns_vars'        => 'http://ns.adobe.com/Variables/1.0/',
+		'ns_imrep'       => 'http://ns.adobe.com/ImageReplacement/1.0/',
+		'ns_sfw'         => 'http://ns.adobe.com/SaveForWeb/1.0/',
+		'ns_custom'      => 'http://ns.adobe.com/GenericCustomNamespace/1.0/',
+		'ns_adobe_xpath' => 'http://ns.adobe.com/XPath/1.0/',
+	);
+
+	/**
 	 * Replace the fixed namespace entities used by older Adobe SVG exports.
 	 *
 	 * The sanitizer removes DTD declarations before parsing. Resolving only this
@@ -26,18 +44,7 @@ class Orbit_Fox_Svg_Compatibility {
 			return $svg;
 		}
 
-		$namespaces = array(
-			'ns_svg'         => 'http://www.w3.org/2000/svg',
-			'ns_xlink'       => 'http://www.w3.org/1999/xlink',
-			'ns_extend'      => 'http://ns.adobe.com/Extensibility/1.0/',
-			'ns_ai'          => 'http://ns.adobe.com/AdobeIllustrator/10.0/',
-			'ns_graphs'      => 'http://ns.adobe.com/Graphs/1.0/',
-			'ns_vars'        => 'http://ns.adobe.com/Variables/1.0/',
-			'ns_imrep'       => 'http://ns.adobe.com/ImageReplacement/1.0/',
-			'ns_sfw'         => 'http://ns.adobe.com/SaveForWeb/1.0/',
-			'ns_custom'      => 'http://ns.adobe.com/GenericCustomNamespace/1.0/',
-			'ns_adobe_xpath' => 'http://ns.adobe.com/XPath/1.0/',
-		);
+		$namespaces = self::LEGACY_NAMESPACES;
 
 		$output   = '';
 		$offset   = 0;
@@ -132,19 +139,24 @@ class Orbit_Fox_Svg_Compatibility {
 	}
 
 	/**
-	 * Sanitize the SVG a wp_upload_bits() call is about to write, once the request ends.
+	 * Refuse an SVG that wp_upload_bits() would write unless its bits are safe as given, and sanitize the written file once the request ends.
 	 *
-	 * wp_upload_bits() writes the bits as given, and its callers (XML-RPC) can still bail out before creating an attachment.
-	 * The final path is taken from the wp_unique_filename() call it makes right after this filter.
+	 * wp_upload_bits() writes the bits as given, and the file is public until sanitized; its callers (XML-RPC) can also bail out
+	 * before creating an attachment. The final path is taken from the wp_unique_filename() call it makes right after this filter.
 	 *
 	 * @param array{name: string, bits: string, time: string|null}|string $upload_bits   Upload data, or an earlier callback's error message.
 	 * @param callable(string): bool                                       $sanitize_file Sanitizes an SVG file in place; false when it can not.
 	 *
-	 * @return array{name: string, bits: string, time: string|null}|string Unchanged.
+	 * @return array{name: string, bits: string, time: string|null}|string The upload data unchanged, or an error message.
 	 */
 	public static function sanitize_upload_bits_file( $upload_bits, $sanitize_file ) {
 		if ( ! is_array( $upload_bits ) || ! self::is_svg_name( $upload_bits['name'] ) ) {
 			return $upload_bits;
+		}
+
+		// Importers pass empty bits to reserve a filename; the shutdown pass covers what they write into it.
+		if ( ! empty( $upload_bits['bits'] ) && ! self::is_safe_as_given( $upload_bits['bits'] ) ) {
+			return __( 'This SVG can not be sanitized!', 'themeisle-companion' );
 		}
 
 		$capture_path = function ( $filename, $ext, $dir ) use ( &$capture_path, $sanitize_file ) {
@@ -183,6 +195,102 @@ class Orbit_Fox_Svg_Compatibility {
 		if ( ! call_user_func( $sanitize_file, $file ) ) {
 			wp_delete_file( $file );
 		}
+	}
+
+	/**
+	 * Whether SVG bits can be stored unchanged.
+	 *
+	 * The prolog is checked as text, since libxml builds differ in whether the sanitizer sees nodes outside the root.
+	 * It may hold only an XML declaration, comments, and a DOCTYPE that declares the legacy namespace entities
+	 * with their exact values, so the browser resolves them as the sanitized copy did.
+	 *
+	 * @param string $svg SVG or gzipped SVG bits.
+	 *
+	 * @return bool
+	 */
+	private static function is_safe_as_given( $svg ) {
+		if ( 0 === strpos( $svg, "\x1f\x8b\x08" ) ) {
+			$svg = function_exists( 'gzdecode' ) ? gzdecode( $svg ) : false;
+		}
+
+		$body = false === $svg ? false : self::strip_prolog( $svg );
+		if ( false === $body || false !== strpos( $body, '<?' ) || preg_match( '/<!(?!--|\[CDATA\[)/', $body ) ) {
+			return false;
+		}
+
+		// Comments are inert, but the sanitizer reports them.
+		$body      = preg_replace( '/<!--.*?-->/s', '', $body );
+		$sanitizer = new \enshrined\svgSanitize\Sanitizer();
+
+		return false !== $sanitizer->sanitize( self::resolve_legacy_namespace_entities( $body ) ) && array() === $sanitizer->getXmlIssues();
+	}
+
+	/**
+	 * Remove an allowed prolog from SVG markup.
+	 *
+	 * @param string $svg SVG markup.
+	 *
+	 * @return string|false The markup from the root element on, or false when the prolog holds anything else.
+	 */
+	private static function strip_prolog( $svg ) {
+		$offset = "\xEF\xBB\xBF" === substr( $svg, 0, 3 ) ? 3 : 0;
+		if ( preg_match( '/<\?xml\s/A', $svg, $matches, 0, $offset ) ) {
+			$end = strpos( $svg, '?>', $offset );
+			if ( false === $end ) {
+				return false;
+			}
+			$offset = $end + 2;
+		}
+
+		$has_doctype = false;
+		while ( true ) {
+			$offset += strspn( $svg, " \t\r\n", $offset );
+
+			if ( '<!--' === substr( $svg, $offset, 4 ) ) {
+				$end = strpos( $svg, '-->', $offset + 4 );
+				if ( false === $end ) {
+					return false;
+				}
+				$offset = $end + 3;
+				continue;
+			}
+
+			if ( ! $has_doctype && 0 === strncasecmp( substr( $svg, $offset, 9 ), '<!DOCTYPE', 9 ) ) {
+				$end = self::find_markup_end( $svg, $offset + 1, true );
+				if ( false === $end || ! self::is_legacy_doctype( substr( $svg, $offset, $end - $offset + 1 ) ) ) {
+					return false;
+				}
+				$offset      = $end + 1;
+				$has_doctype = true;
+				continue;
+			}
+
+			return substr( $svg, $offset );
+		}
+	}
+
+	/**
+	 * Whether a DOCTYPE declares nothing but legacy namespace entities with their exact values.
+	 *
+	 * @param string $doctype Full DOCTYPE declaration.
+	 *
+	 * @return bool
+	 */
+	private static function is_legacy_doctype( $doctype ) {
+		if ( ! preg_match( '/\A<!DOCTYPE\s+svg\b[^\[>]*(?:\[(.*)\])?\s*>\z/si', $doctype, $matches ) ) {
+			return false;
+		}
+
+		$subset = isset( $matches[1] ) ? preg_replace( '/<!--.*?-->/s', '', $matches[1] ) : '';
+		$offset = 0;
+		while ( preg_match( '/\s*<!ENTITY\s+(\w+)\s+(["\'])(.*?)\2\s*>/A', $subset, $entity, 0, $offset ) ) {
+			if ( ! array_key_exists( $entity[1], self::LEGACY_NAMESPACES ) || self::LEGACY_NAMESPACES[ $entity[1] ] !== $entity[3] ) {
+				return false;
+			}
+			$offset += strlen( $entity[0] );
+		}
+
+		return '' === trim( substr( $subset, $offset ) );
 	}
 
 	/**

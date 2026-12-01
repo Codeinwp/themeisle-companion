@@ -89,32 +89,57 @@ class Test_Svg_Upload_Paths extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Unsafe SVG payloads, per module, as an XML-RPC client would send them.
+	 * SVG payloads that are unsafe as given, per module, as an XML-RPC client would send them.
 	 *
 	 * @return array<string, array{0: class-string<Orbit_Fox_Module_Abstract>, 1: string, 2: string, 3: string}>
 	 */
-	public function xmlrpc_payloads(): array {
-		$attlist = '<!DOCTYPE svg [<!ATTLIST svg onload CDATA "alert(1)">]><svg xmlns="http://www.w3.org/2000/svg"><circle r="5"/></svg>';
-		$cases   = array();
+	public function xmlrpc_unsafe_payloads(): array {
+		$payloads = array(
+			'script'                 => array( 'xmlrpc.svg', 'image/svg+xml', self::MALICIOUS_SVG ),
+			'claimed png type'       => array( 'xmlrpc.svg', 'image/png', self::MALICIOUS_SVG ),
+			'attlist default'        => array( 'xmlrpc.svg', 'image/svg+xml', '<!DOCTYPE svg [<!ATTLIST svg onload CDATA "alert(1)">]><svg xmlns="http://www.w3.org/2000/svg"><circle r="5"/></svg>' ),
+			'redefined namespace'    => array( 'xmlrpc.svg', 'image/svg+xml', '<!DOCTYPE svg [<!ENTITY ns_svg "javascript:alert(1)">]><svg xmlns="http://www.w3.org/2000/svg"><a href="&ns_svg;"><circle r="5"/></a></svg>' ),
+			'stylesheet instruction' => array( 'xmlrpc.svg', 'image/svg+xml', '<?xml-stylesheet type="text/xsl" href="https://example.invalid/x.xsl"?><svg xmlns="http://www.w3.org/2000/svg"><circle r="5"/></svg>' ),
+			'php tag'                => array( 'xmlrpc.svg', 'image/svg+xml', '<svg xmlns="http://www.w3.org/2000/svg"><?php echo 1; ?><circle r="5"/></svg>' ),
+		);
+
+		$cases = array();
 		foreach ( $this->svg_modules() as $label => $module ) {
-			$cases[ $label . ': script' ]           = array( $module[0], 'xmlrpc.svg', 'image/svg+xml', self::MALICIOUS_SVG );
-			$cases[ $label . ': attlist default' ]  = array( $module[0], 'xmlrpc.svg', 'image/svg+xml', $attlist );
-			$cases[ $label . ': claimed png type' ] = array( $module[0], 'xmlrpc.svg', 'image/png', self::MALICIOUS_SVG );
+			foreach ( $payloads as $payload_label => $payload ) {
+				$cases[ $label . ': ' . $payload_label ] = array_merge( array( $module[0] ), $payload );
+			}
 		}
+		$cases['svg uploads: gzipped script'] = array( 'Svg_Uploads_OBFX_Module', 'xmlrpc.svgz', 'image/svg+xml', gzencode( self::MALICIOUS_SVG ) );
 
 		return $cases;
 	}
 
 	/**
-	 * @dataProvider xmlrpc_payloads
+	 * wp_upload_bits() makes the file public as soon as it writes it, so unsafe bits must never reach the disk.
+	 *
+	 * @dataProvider xmlrpc_unsafe_payloads
 	 */
-	public function test_xmlrpc_media_upload_stores_sanitized_svg( string $module_class, string $name, string $type, string $bits ): void {
+	public function test_xmlrpc_media_upload_refuses_svg_unsafe_as_given( string $module_class, string $name, string $type, string $bits ): void {
+		$this->enable_module( $module_class );
+		$file = wp_upload_dir()['path'] . '/' . wp_unique_filename( wp_upload_dir()['path'], $name );
+
+		$result = $this->xmlrpc_new_media_object( $name, $type, $bits );
+
+		$this->assertInstanceOf( 'IXR_Error', $result );
+		$this->assertSame( 500, $result->code );
+		$this->assertFalse( file_exists( $file ) );
+	}
+
+	/**
+	 * @dataProvider svg_modules
+	 */
+	public function test_xmlrpc_media_upload_accepts_commented_clean_svg( string $module_class ): void {
 		$this->enable_module( $module_class );
 
-		$file = get_attached_file( $this->xmlrpc_upload( $name, $type, $bits ) );
+		$svg  = '<?xml version="1.0" encoding="utf-8"?>' . "\n" . '<!-- Generator: Adobe Illustrator 16.0.0 -->' . "\n" . '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><circle r="5"/></svg>';
+		$file = get_attached_file( $this->xmlrpc_upload( 'commented.svg', 'image/svg+xml', $svg ) );
 
 		$this->assertSanitizedFile( $file );
-		$this->assertStringNotContainsString( 'onload', $this->read_svg( $file ) );
 	}
 
 	/**
@@ -139,23 +164,37 @@ class Test_Svg_Upload_Paths extends WP_UnitTestCase {
 	}
 
 	/**
-	 * XML-RPC writes the file before checking the parent post, so a denied upload leaves it without an attachment.
+	 * XML-RPC writes the file before checking the parent post, and the request can keep running after that check fails.
 	 *
 	 * @dataProvider svg_modules
 	 */
-	public function test_xmlrpc_upload_denied_after_write_leaves_sanitized_svg( string $module_class ): void {
-		remove_all_actions( 'shutdown' );
+	public function test_xmlrpc_upload_with_denied_parent_never_writes_unsafe_svg( string $module_class ): void {
 		$this->enable_module( $module_class );
 
 		$other_post = self::factory()->post->create( array( 'post_author' => self::factory()->user->create( array( 'role' => 'editor' ) ) ) );
 		$file       = wp_upload_dir()['path'] . '/' . wp_unique_filename( wp_upload_dir()['path'], 'denied.svg' );
 
 		$result = $this->xmlrpc_new_media_object( 'denied.svg', 'image/svg+xml', self::MALICIOUS_SVG, $other_post );
-		do_action( 'shutdown' );
 
 		$this->assertInstanceOf( 'IXR_Error', $result );
-		$this->assertSame( 401, $result->code );
-		$this->assertSanitizedFile( $file );
+		$this->assertFalse( file_exists( $file ) );
+	}
+
+	/**
+	 * Importers reserve an empty file with wp_upload_bits() and write the download into it afterwards.
+	 *
+	 * @dataProvider svg_modules
+	 */
+	public function test_upload_bits_placeholder_written_later_is_sanitized_at_shutdown( string $module_class ): void {
+		remove_all_actions( 'shutdown' );
+		$this->enable_module( $module_class );
+
+		$upload = wp_upload_bits( 'placeholder.svg', null, '' );
+		file_put_contents( $upload['file'], self::MALICIOUS_SVG );
+		do_action( 'shutdown' );
+
+		$this->assertFalse( $upload['error'] );
+		$this->assertSanitizedFile( $upload['file'] );
 	}
 
 	/**
