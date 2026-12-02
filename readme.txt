@@ -153,6 +153,17 @@ Activating the Orbit Fox plugin is just like any other plugin. If you've uploade
 
 == Changelog ==
 
+##### [Version 3.0.15](https://github.com/Codeinwp/themeisle-companion/compare/v3.0.14...v3.0.15) (2026-12-02)
+
+- Enhanced security
+- Added a Help panel to make it easier to contact support and find answers
+- Fixed Elementor forms failing for later visitors
+- Fixed the cookie notice script error on login and editor pages
+- Updated dependencies
+
+
+
+
 ##### [Version 3.0.14](https://github.com/Codeinwp/themeisle-companion/compare/v3.0.13...v3.0.14) (2026-11-16)
 
 - Enhanced security
