@@ -405,6 +405,52 @@ class Custom_Fonts_Admin {
 	}
 
 	/**
+	 * Sanitize the stored file of a new SVG attachment.
+	 *
+	 * @param int $attachment_id Attachment ID.
+	 *
+	 * @return void
+	 */
+	public function sanitize_new_attachment( $attachment_id ) {
+		Orbit_Fox_Svg_Compatibility::sanitize_attachment_file( (int) $attachment_id, $this->file_sanitizer() );
+	}
+
+	/**
+	 * Refuse SVG bits for wp_upload_bits() that are unsafe as given, and sanitize the written file once the request ends.
+	 *
+	 * @param array{name: string, bits: string, time: string|null}|string $upload_bits Upload data, or an earlier callback's error message.
+	 *
+	 * @return array{name: string, bits: string, time: string|null}|string The upload data unchanged, or an error message.
+	 */
+	public function sanitize_upload_bits_file( $upload_bits ) {
+		return Orbit_Fox_Svg_Compatibility::sanitize_upload_bits_file( $upload_bits, $this->file_sanitizer() );
+	}
+
+	/**
+	 * Sanitize a temporary SVG when its type is checked, before it is copied into uploads.
+	 *
+	 * @param array{ext: string|false, type: string|false, proper_filename: string|false} $data     File type data.
+	 * @param string                                                                     $file     Full path to the file.
+	 * @param string                                                                     $filename File name.
+	 *
+	 * @return array{ext: string|false, type: string|false, proper_filename: string|false}
+	 */
+	public function sanitize_checked_temp_file( $data, $file, $filename ) {
+		return Orbit_Fox_Svg_Compatibility::sanitize_checked_temp_file( $data, $file, $filename, $this->file_sanitizer() );
+	}
+
+	/**
+	 * Sanitizer for files already stored in uploads.
+	 *
+	 * @return callable(string): bool
+	 */
+	private function file_sanitizer() {
+		return function ( $file ) {
+			return (bool) $this->sanitize_svg( $file );
+		};
+	}
+
+	/**
 	 * Check if the file is an SVG, if so handle appropriately
 	 *
 	 * @param array $file An array of data for a single file.
@@ -417,11 +463,9 @@ class Custom_Fonts_Admin {
 			return $file;
 		}
 
-		$file_name   = isset( $file['name'] ) ? $file['name'] : '';
-		$wp_filetype = wp_check_filetype_and_ext( $file['tmp_name'], $file_name );
-		$type        = ! empty( $wp_filetype['type'] ) ? $wp_filetype['type'] : '';
+		$file_name = isset( $file['name'] ) ? $file['name'] : '';
 
-		if ( 'image/svg+xml' === $type ) {
+		if ( Orbit_Fox_Svg_Compatibility::is_svg_name( $file_name ) ) {
 			if ( ! current_user_can( 'upload_files' ) ) {
 				$file['error'] = 'Invalid';
 				return $file;
