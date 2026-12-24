@@ -1,3 +1,8 @@
+##### [Version 3.0.16](https://github.com/Codeinwp/themeisle-companion/compare/v3.0.15...v3.0.16) (2026-12-24)
+
+- Fixed Editors injecting arbitrary CSS through Custom Fonts names on front-end pages.
+- Updated dependencies
+
 ##### [Version 3.0.15](https://github.com/Codeinwp/themeisle-companion/compare/v3.0.14...v3.0.15) (2026-12-02)
 
 - Enhanced security
