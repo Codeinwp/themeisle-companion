@@ -9,6 +9,13 @@
 class Custom_Fonts_Admin {
 
 	/**
+	 * Values accepted by the font-display descriptor.
+	 *
+	 * @var list<string>
+	 */
+	const FONT_DISPLAY_VALUES = array( 'auto', 'block', 'swap', 'fallback', 'optional' );
+
+	/**
 	 * Create custom fonts taxonomy.
 	 *
 	 * @since 2.10
@@ -36,7 +43,12 @@ class Custom_Fonts_Admin {
 			'public'            => false,
 			'show_in_nav_menus' => false,
 			'show_ui'           => true,
-			'capabilities'      => array( 'edit_theme_options' ),
+			'capabilities'      => array(
+				'manage_terms' => 'edit_theme_options',
+				'edit_terms'   => 'edit_theme_options',
+				'delete_terms' => 'edit_theme_options',
+				'assign_terms' => 'edit_theme_options',
+			),
 			'query_var'         => false,
 			'rewrite'           => false,
 		);
@@ -46,6 +58,20 @@ class Custom_Fonts_Admin {
 			array(),
 			$args
 		);
+	}
+
+	/**
+	 * Remove the characters that have a meaning in CSS from a font name.
+	 *
+	 * @param string $name Font name.
+	 *
+	 * @return string Letters, digits, non-ASCII characters, spaces, dots, dashes and underscores. Empty when nothing usable is left.
+	 */
+	public static function sanitize_font_name( $name ) {
+		$name = wp_specialchars_decode( $name, ENT_QUOTES );
+		$name = preg_replace( '/[^a-zA-Z0-9\x{80}-\x{10FFFF} ._-]/u', '', $name );
+
+		return trim( preg_replace( '/ {2,}/', ' ', (string) $name ) );
 	}
 
 	/**
