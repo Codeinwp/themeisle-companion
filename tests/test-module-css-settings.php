@@ -6,11 +6,17 @@
  */
 
 use ThemeIsle\ElementorExtraWidgets\Pricing_Table;
+use ThemeIsle\ElementorExtraWidgets\Services;
 
 require_once __DIR__ . '/stubs/elementor.php';
+require_once __DIR__ . '/stubs/hestia.php';
+require_once dirname( __DIR__ ) . '/obfx_modules/companion-legacy/inc/hestia/inc/sections/hestia-features-section.php';
+require_once dirname( __DIR__ ) . '/obfx_modules/companion-legacy/inc/hestia/inc/sections/hestia-ribbon-section.php';
+require_once dirname( __DIR__ ) . '/obfx_modules/companion-legacy/inc/zerif-lite/widgets/widget-focus.php';
 
 if ( ORBIT_FOX_ELEMENTOR_DOUBLE_ACTIVE ) {
 	require_once dirname( __DIR__ ) . '/obfx_modules/elementor-extra-widgets/widgets/elementor/pricing-table.php';
+	require_once dirname( __DIR__ ) . '/obfx_modules/elementor-extra-widgets/widgets/elementor/services.php';
 }
 
 /**
@@ -19,6 +25,17 @@ if ( ORBIT_FOX_ELEMENTOR_DOUBLE_ACTIVE ) {
 class Test_Module_Css_Settings extends WP_UnitTestCase {
 
 	const BREAKOUT = 'red;}body{display:none';
+
+	const BREAKOUT_URL = 'https://example.com/a);color:red;x:url(b&#41;&#59;color:blue.jpg';
+
+	const SAFE_URL = 'url(https://example.com/a%29%3Bcolor:red%3Bx:url%28b\26 #41%3B\26 #59%3Bcolor:blue.jpg)';
+
+	public function tearDown(): void {
+		remove_theme_mod( 'shop_isle_slider' );
+		remove_theme_mod( 'hestia_ribbon_background' );
+
+		parent::tearDown();
+	}
 
 	/**
 	 * Values that must not reach CSS.
@@ -74,7 +91,8 @@ class Test_Module_Css_Settings extends WP_UnitTestCase {
 			array(
 				'form_text_color'      => self::BREAKOUT,
 				'form_border'          => '1px solid ' . self::BREAKOUT,
-				'page_bg_image'        => 'https://example.com/a.png);color:red;}body{x:url(b',
+				'page_bg_image'        => self::BREAKOUT_URL,
+				'custom_logo_url'      => self::BREAKOUT_URL,
 				'page_bg_image_size'   => self::BREAKOUT,
 				'form_field_padding'   => '4px 6px',
 				'form_field_border'    => '2px dashed rgba(1,2,3,0.5)',
@@ -85,7 +103,8 @@ class Test_Module_Css_Settings extends WP_UnitTestCase {
 
 		$this->assertStringNotContainsString( 'body{', $css );
 		$this->assertStringNotContainsString( 'display:none', $css );
-		$this->assertSame( 1, preg_match( '/--obfx-login-bg-image:url\("[^"]*"\);/', $css ) );
+		$this->assertStringContainsString( '--obfx-login-bg-image:' . self::SAFE_URL . ';', $css );
+		$this->assertStringContainsString( 'background-image:' . self::SAFE_URL . ';', $css );
 		$this->assertStringContainsString( '--obfx-login-bg-size:cover;', $css );
 		$this->assertStringContainsString( '--obfx-login-form-text-color:' . OBFX_Login_Values::get_defaults()['form_text_color'] . ';', $css );
 		$this->assertStringContainsString( '--obfx-login-form-field-padding:4px 6px;', $css );
@@ -122,6 +141,126 @@ class Test_Module_Css_Settings extends WP_UnitTestCase {
 		$this->assertSame( 'Basic; {plan}', $widget->get_settings()['title'], 'Content settings must not change.' );
 	}
 
+	public function test_elementor_services_icon_color_stays_in_its_declaration(): void {
+		if ( ! ORBIT_FOX_ELEMENTOR_DOUBLE_ACTIVE ) {
+			$this->markTestSkipped( 'Elementor is loaded.' );
+		}
+		$service = array(
+			'type'     => 'icon',
+			'title'    => '',
+			'text'     => '',
+			'link'     => array(),
+			'icon'     => 'fa',
+			'icon_new' => array( 'value' => 'fa' ),
+		);
+		$legacy  = array( 'color' => 'red;display:none' ) + $service;
+		$current = array( 'icon' => '' ) + $legacy;
+		$valid   = array( 'color' => '#112233' ) + $service;
+
+		ob_start();
+		$this->call( new Services( array( 'services_list' => array( $legacy, $current, $valid ) ) ), 'render' );
+
+		$this->assertSame( array( 'color: ', 'color:', 'color: #112233' ), $this->styles( ob_get_clean() ) );
+	}
+
+	public function test_beaver_services_icon_color_stays_in_its_declaration(): void {
+		$services = array();
+		foreach ( array( 'red;display:none', '112233', '' ) as $color ) {
+			$services[] = (object) array(
+				'title'      => '',
+				'text'       => '',
+				'link'       => '',
+				'icon'       => 'fa',
+				'icon_color' => $color,
+			);
+		}
+		$settings = (object) array(
+			'column_number' => '3',
+			'card_layout'   => 'yes',
+			'services'      => $services,
+		);
+
+		ob_start();
+		include OBX_PATH . '/obfx_modules/beaver-widgets/modules/services/includes/frontend.php';
+
+		$this->assertSame( array( 'color:#d6d6d6', 'color:#112233', 'color:#d6d6d6' ), $this->styles( ob_get_clean() ) );
+	}
+
+	public function test_hestia_feature_color_stays_in_its_declaration(): void {
+		$features = array();
+		foreach ( array( 'red;display:none', '#112233' ) as $color ) {
+			$features[] = array(
+				'icon_value' => 'fa',
+				'color'      => $color,
+			);
+		}
+
+		ob_start();
+		hestia_features_content( wp_json_encode( $features ) );
+
+		$this->assertSame( array( 'color:#112233' ), $this->styles( ob_get_clean() ) );
+	}
+
+	/**
+	 * @return array<string, array{0: string, 1: string}>
+	 */
+	public function image_urls(): array {
+		return array(
+			'closes the declaration' => array( self::BREAKOUT_URL, self::SAFE_URL ),
+			'has a query'            => array( 'https://example.com/a.jpg?w=1&h=2.jpg', 'url(https://example.com/a.jpg?w=1\26 h=2.jpg)' ),
+			'ordinary'               => array( 'https://example.com/a-b_1.jpg', 'url(https://example.com/a-b_1.jpg)' ),
+		);
+	}
+
+	/**
+	 * @dataProvider image_urls
+	 */
+	public function test_zerif_focus_image_stays_inside_its_url( string $url, string $expected ): void {
+		$args = array(
+			'before_widget' => '',
+			'after_widget'  => '',
+		);
+
+		ob_start();
+		( new Zerif_ourfocus() )->widget( $args, array( 'image_uri' => $url ) );
+		( new Zerif_ourfocus() )->widget(
+			$args,
+			array(
+				'image_uri' => $url,
+				'link'      => 'https://example.com',
+			)
+		);
+
+		$style = 'background:' . $expected . ' no-repeat center;width:100%; height:100%;';
+		$this->assertSame( array( $style, $style ), $this->styles( ob_get_clean() ) );
+	}
+
+	/**
+	 * @dataProvider image_urls
+	 */
+	public function test_shop_isle_slide_image_stays_inside_its_url( string $url, string $expected ): void {
+		set_theme_mod( 'shop_isle_slider', wp_json_encode( array( array( 'image_url' => $url ) ) ) );
+
+		ob_start();
+		include OBX_PATH . '/obfx_modules/companion-legacy/inc/shop-isle/content-slider.php';
+
+		$this->assertSame( array( 'background-image:' . $expected ), $this->styles( ob_get_clean() ) );
+	}
+
+	/**
+	 * @dataProvider image_urls
+	 */
+	public function test_hestia_ribbon_image_stays_inside_its_url( string $url, string $expected ): void {
+		set_theme_mod( 'hestia_ribbon_background', $url );
+
+		ob_start();
+		hestia_ribbon( true );
+		$styles = $this->styles( ob_get_clean() );
+
+		$this->assertStringContainsString( $expected, $styles[0] );
+		$this->assertStringNotContainsString( ';color:', $styles[0] );
+	}
+
 	public function test_other_elementor_widgets_are_left_alone(): void {
 		$widget = $this->elementor_widget( \Elementor\Widget_Base::class );
 
@@ -151,6 +290,25 @@ class Test_Module_Css_Settings extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Read the style attributes as a browser decodes them.
+	 *
+	 * @return list<string>
+	 */
+	private function styles( string $markup ): array {
+		$document = new DOMDocument();
+		libxml_use_internal_errors( true );
+		$document->loadHTML( $markup );
+		libxml_clear_errors();
+
+		$styles = array();
+		foreach ( ( new DOMXPath( $document ) )->query( '//@style' ) as $attribute ) {
+			$styles[] = $attribute->nodeValue;
+		}
+
+		return $styles;
+	}
+
+	/**
 	 * @return mixed
 	 */
 	private function call( object $instance, string $method ) {
@@ -177,7 +335,9 @@ class Test_Module_Css_Settings extends WP_UnitTestCase {
 				'unit' => 'px',
 			),
 			'align_mobile'           => self::BREAKOUT,
+			'background_color'       => '#445566',
 			'background_color_b'     => self::BREAKOUT,
+			'background_angle'       => self::BREAKOUT,
 			'title_color'            => '#112233',
 		);
 		$widget   = Pricing_Table::class === $class_name ? new Pricing_Table( $settings ) : new class( $settings ) extends \Elementor\Widget_Base {};
@@ -185,15 +345,18 @@ class Test_Module_Css_Settings extends WP_UnitTestCase {
 		$widget->controls = array(
 			'title'                  => array(),
 			'typography_font_family' => array(
-				'groupType' => 'typography',
 				'selectors' => array( '.title' => 'font-family:"{{VALUE}}"' ),
 			),
 			'typography_font_size'   => array(
-				'groupType' => 'typography',
 				'selectors' => array( '.title' => 'font-size:{{SIZE}}{{UNIT}}' ),
 			),
 			'align'                  => array( 'selectors' => array( '.title' => 'text-align:{{VALUE}}' ) ),
-			'background_color_b'     => array( 'groupType' => 'background' ),
+			'background_color'       => array(
+				'selectors'                 => array( '.title' => 'background-image:linear-gradient({{VALUE}},{{background_color_b.VALUE}})' ),
+				'unit_selectors_dictionary' => array( 'custom' => 'background-image:linear-gradient({{background_angle.SIZE}},{{VALUE}})' ),
+			),
+			'background_color_b'     => array(),
+			'background_angle'       => array(),
 			'title_color'            => array( 'selectors' => array( '.title' => 'color:{{VALUE}}' ) ),
 		);
 
@@ -210,7 +373,9 @@ class Test_Module_Css_Settings extends WP_UnitTestCase {
 			'typography_font_family' => 'font-family',
 			'typography_font_size'   => 'font-size',
 			'align_mobile'           => 'text-align',
+			'background_color'       => 'background-color',
 			'background_color_b'     => 'background-image',
+			'background_angle'       => 'background-position',
 			'title_color'            => 'color',
 		);
 		$css        = '';

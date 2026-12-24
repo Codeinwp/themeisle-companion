@@ -314,7 +314,7 @@ class Login_Customizer_OBFX_Module extends Orbit_Fox_Module_Abstract {
 	}
 
 	/**
-	 * Get the settings with every value safe to print in CSS. An unsafe value falls back to its default.
+	 * Get the settings with every value but the URLs safe to print in CSS. An unsafe value falls back to its default.
 	 *
 	 * @return array<string, bool|int|string>
 	 */
@@ -322,11 +322,7 @@ class Login_Customizer_OBFX_Module extends Orbit_Fox_Module_Abstract {
 		$settings = $this->get_settings();
 
 		foreach ( OBFX_Login_Values::get_defaults() as $key => $default_value ) {
-			if ( ! is_string( $settings[ $key ] ) || $settings[ $key ] === '' ) {
-				continue;
-			}
-			if ( OBFX_Login_Values::SCHEMA[ $key ]['type'] === OBFX_Login_Values::VALUE_TYPE_URL ) {
-				$settings[ $key ] = esc_url_raw( $settings[ $key ] );
+			if ( ! is_string( $settings[ $key ] ) || $settings[ $key ] === '' || OBFX_Login_Values::SCHEMA[ $key ]['type'] === OBFX_Login_Values::VALUE_TYPE_URL ) {
 				continue;
 			}
 
@@ -355,7 +351,7 @@ class Login_Customizer_OBFX_Module extends Orbit_Fox_Module_Abstract {
 		if ( $options['disable_logo'] === true ) {
 			$css[ $logo_selector ]['display'] = 'none';
 		} elseif ( $options['custom_logo_url'] ) {
-			$css[ $logo_selector ]['background-image'] = 'url("' . $options['custom_logo_url'] . '")';
+			$css[ $logo_selector ]['background-image'] = Orbit_Fox_Css::url( $options['custom_logo_url'] );
 		}
 
 		$css[':root'] = array();
@@ -364,7 +360,7 @@ class Login_Customizer_OBFX_Module extends Orbit_Fox_Module_Abstract {
 			$css[':root']['--obfx-login-bg-color'] = $options['page_bg_color'];
 		}
 		if ( $options['page_bg_image'] ) {
-			$css[':root']['--obfx-login-bg-image']        = 'url("' . $options['page_bg_image'] . '")';
+			$css[':root']['--obfx-login-bg-image']        = Orbit_Fox_Css::url( $options['page_bg_image'] );
 			$css[':root']['--obfx-login-bg-position']     = $options['page_bg_image_position'];
 			$css[':root']['--obfx-login-bg-size']         = $options['page_bg_image_size'];
 			$css[':root']['--obfx-login-bg-repeat']       = $options['page_bg_image_repeat'];

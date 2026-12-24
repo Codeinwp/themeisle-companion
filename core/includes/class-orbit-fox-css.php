@@ -52,6 +52,27 @@ class Orbit_Fox_Css {
 	}
 
 	/**
+	 * Build a CSS url() that is safe in a style element and, once escaped, in a style attribute.
+	 *
+	 * @param string $url Address to load.
+	 *
+	 * @return string
+	 */
+	public static function url( $url ) {
+		// A CSS escape in place of & keeps the browser from decoding an HTML entity into CSS syntax.
+		return 'url(' . strtr(
+			esc_url_raw( $url ),
+			array(
+				'&' => '\26 ',
+				"'" => '%27',
+				'(' => '%28',
+				')' => '%29',
+				';' => '%3B',
+			)
+		) . ')';
+	}
+
+	/**
 	 * Sanitize the style settings of this plugin's Elementor widgets before Elementor turns them into CSS.
 	 *
 	 * Content settings stay as they are, because style controls can depend on them.
@@ -66,13 +87,39 @@ class Orbit_Fox_Css {
 			return;
 		}
 
-		$controls = $element->get_controls();
+		$printed = self::get_printed_controls( $element->get_controls() );
 		foreach ( $element->get_settings() as $name => $value ) {
 			$control = preg_replace( '/_(?:widescreen|laptop|tablet_extra|tablet|mobile_extra|mobile)$/', '', $name );
-			if ( ! empty( $controls[ $control ]['selectors'] ) || ! empty( $controls[ $control ]['groupType'] ) ) {
+			if ( isset( $printed[ $control ] ) ) {
 				$element->set_settings( $name, self::sanitize_setting( $value, $name ) );
 			}
 		}
+	}
+
+	/**
+	 * List the controls whose values Elementor prints: those with selectors, and those another control's selectors read.
+	 *
+	 * @param array<string, array<string, mixed>> $controls Elementor controls, keyed by name.
+	 *
+	 * @return array<string, true>
+	 */
+	private static function get_printed_controls( $controls ) {
+		$printed = array();
+		foreach ( $controls as $name => $control ) {
+			if ( empty( $control['selectors'] ) ) {
+				continue;
+			}
+			$printed[ $name ] = true;
+
+			$properties = $control['selectors'];
+			if ( ! empty( $control['unit_selectors_dictionary'] ) ) {
+				$properties = array_merge( array_values( $properties ), array_values( $control['unit_selectors_dictionary'] ) );
+			}
+			preg_match_all( '/([\w-]+)\.[A-Z]/', implode( ' ', $properties ), $references );
+			$printed += array_fill_keys( $references[1], true );
+		}
+
+		return $printed;
 	}
 
 	/**

@@ -289,6 +289,29 @@ class Test_Content_Forms_Markup extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A width that is not a number must not add attributes or declarations to the field.
+	 */
+	public function test_beaver_field_width_is_numeric(): void {
+		$field = array(
+			'type'     => 'text',
+			'key'      => 'name',
+			'label'    => '',
+			'required' => '',
+		);
+
+		foreach ( array(
+			'75'                     => ' style=width:75%>',
+			'33.5'                   => ' style=width:33.5%>',
+			'1;color:red'            => ' >',
+			'1 onmouseover=alert(1)' => ' >',
+		) as $width => $expected ) {
+			$html = $this->capture( $this->beaver_form(), 'render_form_field', array( $field + array( 'field_width' => $width ), 'hide' ) );
+
+			$this->assertStringStartsWith( '<fieldset class="content-form-field-text"' . $expected, $html );
+		}
+	}
+
+	/**
 	 * The MailChimp address inputs print their multi-word placeholders whole.
 	 */
 	public function test_beaver_address_placeholders_are_quoted(): void {
@@ -310,12 +333,14 @@ class Test_Content_Forms_Markup extends WP_UnitTestCase {
 			'field_map'   => 'address',
 			'required'    => 'required',
 			'placeholder' => 'Street address',
+			'field_width' => '1 onmouseover=alert(1)',
 		);
 
 		$html = $this->capture( $this->beaver_form(), 'maybe_render_newsletter_address', array( $field, 'node1' ) );
 
 		$this->assertStringContainsString( 'placeholder="Address Line 2"', $html );
 		$this->assertStringContainsString( 'placeholder="City"', $html );
+		$this->assertStringNotContainsString( 'onmouseover', $html );
 	}
 
 	/**

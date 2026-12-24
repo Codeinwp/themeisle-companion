@@ -29,7 +29,7 @@ switch ( $type ) {
 	case 'image':
 		$bg_image = ! empty( $settings->header_bg_image ) ? $settings->header_bg_image : '';
 		if ( ! empty( $bg_image ) ) {
-			echo 'background-image:url(' . esc_url( wp_get_attachment_url( $bg_image ) ) . ');';
+			echo 'background-image:' . esc_attr( Orbit_Fox_Css::url( wp_get_attachment_url( $bg_image ) ) ) . ';';
 		}
 		break;
 	case 'gradient':

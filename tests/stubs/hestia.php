@@ -24,3 +24,20 @@ if ( ! function_exists( 'hestia_add_animationation' ) ) {
 		return '';
 	}
 }
+
+if ( ! function_exists( 'hestia_before_ribbon_section_trigger' ) ) {
+	function hestia_before_ribbon_section_trigger(): void {}
+}
+
+if ( ! function_exists( 'hestia_after_ribbon_section_trigger' ) ) {
+	function hestia_after_ribbon_section_trigger(): void {}
+}
+
+if ( ! function_exists( 'hestia_display_fa_icon' ) ) {
+	/**
+	 * @param string $icon Icon class.
+	 */
+	function hestia_display_fa_icon( string $icon ): string {
+		return $icon;
+	}
+}

@@ -141,19 +141,19 @@ class Custom_Fonts_Public {
 			$css .= 'src:';
 			$arr  = array();
 			if ( $links['font_woff_2'] ) {
-				$arr[] = 'url(' . esc_url( $links['font_woff_2'] ) . ") format('woff2')";
+				$arr[] = Orbit_Fox_Css::url( $links['font_woff_2'] ) . " format('woff2')";
 			}
 			if ( $links['font_woff'] ) {
-				$arr[] = 'url(' . esc_url( $links['font_woff'] ) . ") format('woff')";
+				$arr[] = Orbit_Fox_Css::url( $links['font_woff'] ) . " format('woff')";
 			}
 			if ( $links['font_ttf'] ) {
-				$arr[] = 'url(' . esc_url( $links['font_ttf'] ) . ") format('truetype')";
+				$arr[] = Orbit_Fox_Css::url( $links['font_ttf'] ) . " format('truetype')";
 			}
 			if ( $links['font_otf'] ) {
-				$arr[] = 'url(' . esc_url( $links['font_otf'] ) . ") format('opentype')";
+				$arr[] = Orbit_Fox_Css::url( $links['font_otf'] ) . " format('opentype')";
 			}
 			if ( $links['font_svg'] ) {
-				$arr[] = 'url(' . esc_url( $links['font_svg'] ) . '#' . esc_attr( strtolower( str_replace( ' ', '_', $font ) ) ) . ") format('svg')";
+				$arr[] = Orbit_Fox_Css::url( $links['font_svg'] . '#' . strtolower( str_replace( ' ', '_', $font ) ) ) . " format('svg')";
 			}
 			$css .= join( ', ', $arr );
 			$css .= ';';

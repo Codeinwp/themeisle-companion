@@ -97,6 +97,17 @@ class Test_Module_Custom_Fonts extends WP_UnitTestCase {
 		);
 	}
 
+	public function test_font_file_address_stays_inside_its_url(): void {
+		$url = 'https://example.org/x);font-family:y;src:url(z';
+		$this->create_stored_font( 'Open Sans', array_fill_keys( array( 'font_woff_2', 'font_woff', 'font_ttf', 'font_otf', 'font_svg' ), $url ) );
+
+		$css = $this->render_css();
+
+		$this->assertStringNotContainsString( ';font-family:y', $css );
+		$this->assertSame( 4, substr_count( $css, 'url(https://example.org/x%29%3Bfont-family:y%3Bsrc:url%28z) format' ) );
+		$this->assertStringContainsString( "url(https://example.org/x%29%3Bfont-family:y%3Bsrc:url%28z#open_sans) format('svg')", $css );
+	}
+
 	public function test_builders_and_themes_get_no_unsafe_name(): void {
 		$this->create_stored_font( self::UNSAFE_NAME );
 		$fonts = new Custom_Fonts_Public();

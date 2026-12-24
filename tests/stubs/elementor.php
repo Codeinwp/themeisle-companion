@@ -163,7 +163,7 @@ namespace Elementor {
 			/**
 			 * Registered controls, keyed by name.
 			 *
-			 * @var array<string, array{selectors?: array<string, string>, groupType?: string}>
+			 * @var array<string, array{selectors?: array<string, string>, unit_selectors_dictionary?: array<string, string>}>
 			 */
 			public $controls = array();
 
@@ -242,7 +242,7 @@ namespace Elementor {
 			}
 
 			/**
-			 * @return array<string, array{selectors?: array<string, string>, groupType?: string}>
+			 * @return array<string, array{selectors?: array<string, string>, unit_selectors_dictionary?: array<string, string>}>
 			 */
 			public function get_controls(): array {
 				return $this->controls;

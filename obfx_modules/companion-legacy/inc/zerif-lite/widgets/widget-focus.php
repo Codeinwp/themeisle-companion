@@ -71,14 +71,14 @@ if ( ! class_exists( 'Zerif_ourfocus' ) ) {
 							?>
 
 							<i class="pixeden"
-							   style="background:url(<?php echo esc_url( $instance['image_uri'] ); ?>) no-repeat center;width:100%; height:100%;"></i>
+							   style="background:<?php echo esc_attr( Orbit_Fox_Css::url( $instance['image_uri'] ) ); ?> no-repeat center;width:100%; height:100%;"></i>
 						</a>
 						<?php
 					} else { 
 						?>
 						<div class="service-icon" tabindex="0">
 							<i class="pixeden"
-							   style="background:url(<?php echo esc_url( $instance['image_uri'] ); ?>) no-repeat center;width:100%; height:100%;"></i>
+							   style="background:<?php echo esc_attr( Orbit_Fox_Css::url( $instance['image_uri'] ) ); ?> no-repeat center;width:100%; height:100%;"></i>
 							<!-- FOCUS ICON-->
 						</div>
 						<?php
@@ -106,14 +106,14 @@ if ( ! class_exists( 'Zerif_ourfocus' ) ) {
 								} 
 								?>
 								<i class="pixeden"
-								   style="background:url(<?php echo esc_url( $zerif_ourfocus_custom_media_id[0] ); ?>) no-repeat center;width:100%; height:100%;"></i>
+								   style="background:<?php echo esc_attr( Orbit_Fox_Css::url( $zerif_ourfocus_custom_media_id[0] ) ); ?> no-repeat center;width:100%; height:100%;"></i>
 							</a>
 							<?php
 						} else { 
 							?>
 							<div class="service-icon" tabindex="0">
 								<i class="pixeden"
-								   style="background:url(<?php echo esc_url( $zerif_ourfocus_custom_media_id[0] ); ?>) no-repeat center;width:100%; height:100%;"></i>
+								   style="background:<?php echo esc_attr( Orbit_Fox_Css::url( $zerif_ourfocus_custom_media_id[0] ) ); ?> no-repeat center;width:100%; height:100%;"></i>
 								<!-- FOCUS ICON-->
 							</div>
 							<?php

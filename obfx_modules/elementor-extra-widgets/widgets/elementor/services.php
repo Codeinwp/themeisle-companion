@@ -685,10 +685,10 @@ class Services extends Widget_Base {
 							if ( isset( $service['icon_new']['value']['url'] ) ) {
 								echo '<span class="obfx-icon-wrap"><img class="obfx-icon" src="' . esc_url( $service['icon_new']['value']['url'] ) . '" alt="' . esc_attr( get_post_meta( $service['icon_new']['value']['id'], '_wp_attachment_image_alt', true ) ) . '"/></span>';
 							} else {
-								echo '<span class="obfx-icon-wrap"><i class="obfx-icon ' . esc_attr( $service['icon_new']['value'] ) . '" aria-hidden="true" style="color:' . esc_attr( $service['color'] ) . '"></i></span>';
+								echo '<span class="obfx-icon-wrap"><i class="obfx-icon ' . esc_attr( $service['icon_new']['value'] ) . '" aria-hidden="true" style="color:' . esc_attr( \Orbit_Fox_Css::sanitize_value( $service['color'] ) ) . '"></i></span>';
 							}
 						} else {
-							echo '<span class="obfx-icon-wrap"><i class="obfx-icon ' . esc_attr( $service['icon'] ) . '" style="color: ' . esc_attr( $service['color'] ) . '"></i></span>';
+							echo '<span class="obfx-icon-wrap"><i class="obfx-icon ' . esc_attr( $service['icon'] ) . '" style="color: ' . esc_attr( \Orbit_Fox_Css::sanitize_value( $service['color'] ) ) . '"></i></span>';
 						}
 					} elseif ( $service['type'] === 'image' && ! empty( $service['image']['url'] ) ) {
 						?>
