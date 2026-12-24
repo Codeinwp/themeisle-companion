@@ -60,7 +60,7 @@ class Custom_Fonts_Public {
 				if ( ! is_object( $term ) || ! property_exists( $term, 'name' ) ) {
 					return $this->fonts;
 				}
-				$name = Custom_Fonts_Admin::sanitize_font_name( $term->name );
+				$name = Orbit_Fox_Css::sanitize_font_name( $term->name );
 				if ( '' !== $name && ! in_array( $name, $this->fonts, true ) ) {
 					$this->fonts[] = $name;
 				}
@@ -107,11 +107,11 @@ class Custom_Fonts_Public {
 			)
 		);
 		$font_links = array();
-		$name       = Custom_Fonts_Admin::sanitize_font_name( $name );
+		$name       = Orbit_Fox_Css::sanitize_font_name( $name );
 		if ( ! empty( $terms ) ) {
 			
 			foreach ( $terms as $term ) {
-				if ( Custom_Fonts_Admin::sanitize_font_name( $term->name ) !== $name ) {
+				if ( Orbit_Fox_Css::sanitize_font_name( $term->name ) !== $name ) {
 					continue;
 				}
 				// A font stored under this exact name wins over one that only matches once cleaned.
@@ -183,7 +183,7 @@ class Custom_Fonts_Public {
 		if ( ! defined( 'NEVE_VERSION' ) ) {
 			return false;
 		}
-		$names      = array( $deleted_term->name, Custom_Fonts_Admin::sanitize_font_name( $deleted_term->name ) );
+		$names      = array( $deleted_term->name, Orbit_Fox_Css::sanitize_font_name( $deleted_term->name ) );
 		$theme_mods = array( 'neve_body_font_family', 'neve_headings_font_family', 'primary-menu_component_font_family', 'footer_copyright_component_font_family' );
 		foreach ( $theme_mods as $theme_mod ) {
 			$value = get_theme_mod( $theme_mod );
@@ -215,7 +215,8 @@ class Custom_Fonts_Public {
 			}
 		}
 		
-		return array_merge( $bb_fonts, $custom_fonts );
+		// Not array_merge(), which renumbers font names made of digits only.
+		return array_replace( $bb_fonts, $custom_fonts );
 	}
 	
 	/**

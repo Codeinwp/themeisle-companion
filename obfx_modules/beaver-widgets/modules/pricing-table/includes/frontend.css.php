@@ -1,4 +1,5 @@
 <?php
+$settings = Orbit_Fox_Css::sanitize_settings( $settings );
 $text_position = ! empty( $settings->text_position ) ? $settings->text_position : '';
 if ( ! empty( $text_position ) ) {
 	echo '.fl-node-' . esc_attr( $id ) . ' .obfx-pricing-plan > div,.fl-node-' . esc_attr( $id ) . ' .obfx-pricing-plan li{';

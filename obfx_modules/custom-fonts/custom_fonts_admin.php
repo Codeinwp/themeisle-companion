@@ -61,20 +61,6 @@ class Custom_Fonts_Admin {
 	}
 
 	/**
-	 * Remove the characters that have a meaning in CSS from a font name.
-	 *
-	 * @param string $name Font name.
-	 *
-	 * @return string Letters, digits, non-ASCII characters, spaces, dots, dashes and underscores. Empty when nothing usable is left.
-	 */
-	public static function sanitize_font_name( $name ) {
-		$name = wp_specialchars_decode( $name, ENT_QUOTES );
-		$name = preg_replace( '/[^a-zA-Z0-9\x{80}-\x{10FFFF} ._-]/u', '', $name );
-
-		return trim( preg_replace( '/ {2,}/', ' ', (string) $name ) );
-	}
-
-	/**
 	 * Add custom fonts taxonomy to menu.
 	 *
 	 * @since 2.10
@@ -310,7 +296,7 @@ class Custom_Fonts_Admin {
 	 */
 	public function save_metadata( $term_id ) {
 
-		if ( ! current_user_can( 'manage_options' ) ) {
+		if ( ! current_user_can( 'edit_theme_options' ) ) {
 			return false;
 		}
 

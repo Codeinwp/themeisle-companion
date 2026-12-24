@@ -115,6 +115,46 @@ class Test_Module_Custom_Fonts extends WP_UnitTestCase {
 		$this->assertSame( 'https://example.org/exact.woff', Custom_Fonts_Public::get_links_by_name( 'Open Sans' )['Open Sans']['font_woff'] );
 	}
 
+	public function test_beaver_builder_keeps_a_name_made_of_digits(): void {
+		$this->create_stored_font( '123+' );
+		$bb_fonts = ( new Custom_Fonts_Public() )->bb_custom_fonts( array( 'Arial' => array( 'weights' => array( '400' ) ) ) );
+
+		$this->assertSame( array( 'Arial', 123 ), array_keys( $bb_fonts ) );
+		$this->assertArrayHasKey( '123', $bb_fonts );
+	}
+
+	public function test_theme_manager_without_manage_options_can_save_font_files(): void {
+		$user = self::factory()->user->create_and_get( array( 'role' => 'subscriber' ) );
+		$user->add_cap( 'edit_theme_options' );
+		wp_set_current_user( $user->ID );
+		$_POST['obfx_custom_fonts'] = array(
+			'font_woff'    => 'https://example.org/x.woff',
+			'font-display' => 'block',
+		);
+
+		$term_id = $this->create_font( 'Open Sans' );
+		unset( $_POST['obfx_custom_fonts'] );
+
+		$links = Custom_Fonts_Admin::get_font_links( $term_id );
+		$this->assertSame( 'https://example.org/x.woff', $links['font_woff'] );
+		$this->assertSame( 'block', $links['font-display'] );
+	}
+
+	public function test_deleting_a_font_clears_a_theme_mod_holding_its_cleaned_name(): void {
+		// Nothing else in the plugin reads this constant.
+		if ( ! defined( 'NEVE_VERSION' ) ) {
+			define( 'NEVE_VERSION', '1.0.0' );
+		}
+		$term_id = $this->create_stored_font( self::UNSAFE_NAME );
+		set_theme_mod( 'neve_body_font_family', self::CLEAN_NAME );
+		set_theme_mod( 'neve_headings_font_family', 'Open Sans' );
+
+		wp_delete_term( $term_id, self::TAXONOMY );
+
+		$this->assertSame( '', get_theme_mod( 'neve_body_font_family' ) );
+		$this->assertSame( 'Open Sans', get_theme_mod( 'neve_headings_font_family' ) );
+	}
+
 	public function test_font_without_a_usable_name_is_not_listed(): void {
 		$this->create_stored_font( '{};' );
 
@@ -171,13 +211,15 @@ class Test_Module_Custom_Fonts extends WP_UnitTestCase {
 	 *
 	 * @param array<string, string> $links Font files and font-display.
 	 */
-	private function create_stored_font( string $name, array $links = array() ): void {
+	private function create_stored_font( string $name, array $links = array() ): int {
 		global $wpdb;
 
 		$term_id = $this->create_font( 'Placeholder' );
 		$wpdb->update( $wpdb->terms, array( 'name' => $name ), array( 'term_id' => $term_id ) );
 		clean_term_cache( $term_id, self::TAXONOMY );
 		update_option( "taxonomy_obfx_custom_fonts_{$term_id}", $links );
+
+		return $term_id;
 	}
 
 	/**
