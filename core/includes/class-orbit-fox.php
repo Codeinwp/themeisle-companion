@@ -199,6 +199,8 @@ class Orbit_Fox {
 		$this->loader->add_action( 'wp_enqueue_scripts', $plugin_public, 'enqueue_styles' );
 		$this->loader->add_action( 'wp_enqueue_scripts', $plugin_public, 'enqueue_scripts' );
 
+		$this->loader->add_action( 'elementor/element/before_parse_css', new Orbit_Fox_Css(), 'sanitize_elementor_element', 10, 2 );
+
 		$this->loader->add_action( 'init', Orbit_Fox_Neve_Dropin::instance(), 'init' );
 
 		$this->loader->add_filter( 'themeisle_sdk_blackfriday_data', $plugin_admin, 'add_black_friday_data' );

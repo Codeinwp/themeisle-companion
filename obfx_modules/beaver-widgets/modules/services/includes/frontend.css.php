@@ -1,6 +1,7 @@
 <?php
-$columns      = $settings->column_number;
-$column_width = 100 / (int) $columns;
+$settings     = Orbit_Fox_Css::sanitize_settings( $settings );
+$columns      = max( 1, (int) $settings->column_number );
+$column_width = 100 / $columns;
 
 echo '.fl-node-' . esc_attr( $id ) . ' .obfx-service-wrapper{';
 	echo 'display:inline-block;';

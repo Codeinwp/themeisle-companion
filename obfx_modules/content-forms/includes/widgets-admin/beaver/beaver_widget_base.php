@@ -778,6 +778,17 @@ abstract class Beaver_Widget_Base extends \FLBuilderModule {
 	}
 
 	/**
+	 * Get the style attribute that sets the width of a field.
+	 *
+	 * @param array{field_width?: int|float|string} $field Field settings.
+	 *
+	 * @return string Empty when the field has no numeric width.
+	 */
+	private function get_width_attribute( $field ) {
+		return ! empty( $field['field_width'] ) && is_numeric( $field['field_width'] ) ? 'style=width:' . (float) $field['field_width'] . '%' : '';
+	}
+
+	/**
 	 * Render form fields
 	 */
 	public function render_form_field( $field, $label_visibility ) {
@@ -787,7 +798,7 @@ abstract class Beaver_Widget_Base extends \FLBuilderModule {
 		$field_name  = 'data[' . $form_id . '][' . $key . ']';
 		$required    = $field['required'] === 'required' ? 'required=required' : '';
 		$placeholder = array_key_exists( 'placeholder', (array) $field ) && ! empty( $field['placeholder'] ) ? $field['placeholder'] : '';
-		$width       = array_key_exists( 'field_width', (array) $field ) && ! empty( $field['field_width'] ) ? 'style=width:' . $field['field_width'] . '%' : '';
+		$width       = $this->get_width_attribute( $field );
 
 		echo '<fieldset class="content-form-field-' . esc_attr( $field['type'] ) . '" ' . esc_attr( $width ) . '>';
 		if ( $label_visibility === 'show' ) {
@@ -848,7 +859,7 @@ abstract class Beaver_Widget_Base extends \FLBuilderModule {
 
 		$display_label  = $widget_settings['hide_label'];
 		$required       = $field['required'] === 'required' ? 'required=required' : '';
-		$width          = array_key_exists( 'field_width', (array) $field ) ? 'style=width:' . $field['field_width'] . '%' : '';
+		$width          = $this->get_width_attribute( $field );
 		$address_fields = array(
 			'addr2'   => __( 'Address Line 2', 'themeisle-companion' ),
 			'city'    => __( 'City', 'themeisle-companion' ),

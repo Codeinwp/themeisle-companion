@@ -60,9 +60,9 @@ if ( ! empty( $shop_isle_homepage_slider_shortcode ) ) {
 
 					if ( function_exists( 'icl_t' ) && ! empty( $shop_isle_slide->id ) ) {
 						$shop_isle_slider_image_url = icl_t( 'Slide ' . $shop_isle_slide->id, 'Slide image', $shop_isle_slide->image_url );
-						echo '<li class="bg-dark-30 bg-dark" style="background-image:url(' . esc_url( $shop_isle_slider_image_url ) . ')">';
+						echo '<li class="bg-dark-30 bg-dark" style="background-image:' . esc_attr( Orbit_Fox_Css::url( $shop_isle_slider_image_url ) ) . '">';
 					} else {
-						echo '<li class="bg-dark-30 bg-dark" style="background-image:url(' . esc_url( $shop_isle_slide->image_url ) . ')">';
+						echo '<li class="bg-dark-30 bg-dark" style="background-image:' . esc_attr( Orbit_Fox_Css::url( $shop_isle_slide->image_url ) ) . '">';
 					}
 
 					echo '<div class="hs-caption">';

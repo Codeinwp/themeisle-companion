@@ -28,6 +28,33 @@ if ( ! class_exists( 'FLBuilderModule' ) ) {
 
 if ( ORBIT_FOX_BEAVER_DOUBLE_ACTIVE ) {
 	/**
+	 * Stands in for Beaver Builder's CSS rules: records the settings each rule is built from.
+	 */
+	class FLBuilderCSS {
+
+		/**
+		 * Settings handed to the rules, keyed by setting name.
+		 *
+		 * @var array<string, mixed>
+		 */
+		public static $rules = array();
+
+		/**
+		 * @param array{settings: object, setting_name: string, selector: string} $args Rule arguments.
+		 */
+		public static function typography_field_rule( $args ): void {
+			self::$rules[ $args['setting_name'] ] = $args['settings']->{$args['setting_name']};
+		}
+
+		/**
+		 * @param array{settings: object, setting_name: string, selector: string} $args Rule arguments.
+		 */
+		public static function border_field_rule( $args ): void {
+			self::$rules[ $args['setting_name'] ] = $args['settings']->{$args['setting_name']};
+		}
+	}
+
+	/**
 	 * Stands in for Beaver Builder's layout model.
 	 */
 	class FLBuilderModel {

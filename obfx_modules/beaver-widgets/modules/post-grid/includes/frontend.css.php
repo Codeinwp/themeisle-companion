@@ -1,4 +1,5 @@
 <?php
+$settings = Orbit_Fox_Css::sanitize_settings( $settings );
 
 $post_width          = $settings->display_type === 'list' ? 100 : ( ! empty( $settings->columns ) ? 100 / (int) $settings->columns : 33.3333 );
 $card_vertical_align = ! empty( $settings->card_vertical_align ) ? $settings->card_vertical_align : 'top';

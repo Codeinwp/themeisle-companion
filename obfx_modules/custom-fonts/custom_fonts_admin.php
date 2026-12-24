@@ -9,6 +9,13 @@
 class Custom_Fonts_Admin {
 
 	/**
+	 * Values accepted by the font-display descriptor.
+	 *
+	 * @var list<string>
+	 */
+	const FONT_DISPLAY_VALUES = array( 'auto', 'block', 'swap', 'fallback', 'optional' );
+
+	/**
 	 * Create custom fonts taxonomy.
 	 *
 	 * @since 2.10
@@ -36,7 +43,12 @@ class Custom_Fonts_Admin {
 			'public'            => false,
 			'show_in_nav_menus' => false,
 			'show_ui'           => true,
-			'capabilities'      => array( 'edit_theme_options' ),
+			'capabilities'      => array(
+				'manage_terms' => 'edit_theme_options',
+				'edit_terms'   => 'edit_theme_options',
+				'delete_terms' => 'edit_theme_options',
+				'assign_terms' => 'edit_theme_options',
+			),
 			'query_var'         => false,
 			'rewrite'           => false,
 		);
@@ -284,7 +296,7 @@ class Custom_Fonts_Admin {
 	 */
 	public function save_metadata( $term_id ) {
 
-		if ( ! current_user_can( 'manage_options' ) ) {
+		if ( ! current_user_can( 'edit_theme_options' ) ) {
 			return false;
 		}
 

@@ -122,7 +122,7 @@ function hestia_features_content( $hestia_features_content, $is_callback = false
 				$title  = ! empty( $features_item->title ) ? apply_filters( 'hestia_translate_single_string', $features_item->title, 'Features section' ) : '';
 				$text   = ! empty( $features_item->text ) ? apply_filters( 'hestia_translate_single_string', $features_item->text, 'Features section' ) : '';
 				$link   = ! empty( $features_item->link ) ? apply_filters( 'hestia_translate_single_string', $features_item->link, 'Features section' ) : '';
-				$color  = ! empty( $features_item->color ) ? $features_item->color : '';
+				$color  = ! empty( $features_item->color ) ? Orbit_Fox_Css::sanitize_value( $features_item->color ) : '';
 				$choice = ! empty( $features_item->choice ) ? $features_item->choice : 'customizer_repeater_icon';
 				if ( function_exists( 'maybe_trigger_fa_loading' ) ) {
 					maybe_trigger_fa_loading( $text );

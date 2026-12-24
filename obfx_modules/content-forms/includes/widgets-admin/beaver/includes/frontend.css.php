@@ -1,4 +1,5 @@
 <?php
+$settings    = Orbit_Fox_Css::sanitize_settings( $settings );
 $module_type = $module->get_type();
 
 $fieldset_selector = '.fl-node-' . $id . ' .content-form-' . $module_type . ' fieldset';

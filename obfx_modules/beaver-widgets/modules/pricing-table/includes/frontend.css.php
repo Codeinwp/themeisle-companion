@@ -1,4 +1,5 @@
 <?php
+$settings = Orbit_Fox_Css::sanitize_settings( $settings );
 $text_position = ! empty( $settings->text_position ) ? $settings->text_position : '';
 if ( ! empty( $text_position ) ) {
 	echo '.fl-node-' . esc_attr( $id ) . ' .obfx-pricing-plan > div,.fl-node-' . esc_attr( $id ) . ' .obfx-pricing-plan li{';
@@ -28,7 +29,7 @@ switch ( $type ) {
 	case 'image':
 		$bg_image = ! empty( $settings->header_bg_image ) ? $settings->header_bg_image : '';
 		if ( ! empty( $bg_image ) ) {
-			echo 'background-image:url(' . esc_url( wp_get_attachment_url( $bg_image ) ) . ');';
+			echo 'background-image:' . esc_attr( Orbit_Fox_Css::url( wp_get_attachment_url( $bg_image ) ) ) . ';';
 		}
 		break;
 	case 'gradient':
