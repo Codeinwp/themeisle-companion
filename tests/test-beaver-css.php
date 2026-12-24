@@ -86,6 +86,34 @@ class Test_Beaver_Css extends WP_UnitTestCase {
 		}
 	}
 
+	/**
+	 * @return array<string, array{0: string, 1: string}>
+	 */
+	public function gradient_orientations(): array {
+		return array(
+			'vertical'        => array( 'vertical', 'linear-gradient(to bottom, #112233 0%, #445566 100%)' ),
+			'diagonal bottom' => array( 'diagonal_bottom', 'linear-gradient(135deg, #112233 0%, #445566 100%)' ),
+			'diagonal top'    => array( 'diagonal_top', 'linear-gradient(45deg, #112233 0%, #445566 100%)' ),
+		);
+	}
+
+	/**
+	 * @dataProvider gradient_orientations
+	 */
+	public function test_pricing_table_gradient_follows_its_orientation( string $orientation, string $gradient ): void {
+		$css = $this->render_widget(
+			'pricing-table',
+			array(
+				'bg_type'              => 'gradient',
+				'gradient_color1'      => '112233',
+				'gradient_color2'      => '445566',
+				'gradient_orientation' => $orientation,
+			)
+		);
+
+		$this->assertStringContainsString( $gradient, $css );
+	}
+
 	public function test_form_typography_and_borders_reach_beaver_builder_sanitized(): void {
 		if ( ! ORBIT_FOX_BEAVER_DOUBLE_ACTIVE ) {
 			$this->markTestSkipped( 'Beaver Builder is loaded.' );

@@ -12,9 +12,19 @@
 class Orbit_Fox_Css {
 
 	/**
-	 * A number with an optional unit, a keyword or a hex color; an rgb() or hsl() color; or a CSS variable.
+	 * Text that cannot end its declaration, open a string, comment or tag, or load a URL. Parentheses must be balanced.
 	 */
-	const VALUE_PATTERN = '/^(?:[a-z0-9.%#+-]*|(?:rgb|hsl)a?\([a-z0-9.,%\s\/+-]*\)|var\(\s*--[a-z0-9_-]+\s*(?:,[a-z0-9.%#\s-]*)?\))$/iD';
+	const VALUE_PATTERN = '/^(?!.*(?:\/\*|url\())((?:[^(){}\[\];:"\'\\\\<>@]|\((?1)\))*)$/isD';
+
+	/**
+	 * The widgets of this plugin that print control values in Elementor's CSS.
+	 */
+	const ELEMENTOR_WIDGETS = array(
+		'ThemeIsle\ContentForms\Includes\Widgets_Admin\Elementor\Elementor_Widget_Base',
+		'ThemeIsle\ElementorExtraWidgets\Posts_Grid',
+		'ThemeIsle\ElementorExtraWidgets\Pricing_Table',
+		'ThemeIsle\ElementorExtraWidgets\Services',
+	);
 
 	/**
 	 * Remove the characters that have a meaning in CSS from a font name.
@@ -31,9 +41,61 @@ class Orbit_Fox_Css {
 	}
 
 	/**
-	 * Copy page builder settings for use in a CSS template, with every value that is not a plain CSS value emptied.
+	 * Empty a value that is not safe to print in a CSS declaration.
 	 *
-	 * Font families keep their commas, so font stacks still work. Text settings, such as titles, are emptied too.
+	 * @param mixed $value CSS value.
+	 *
+	 * @return string The unchanged value, or an empty string when it is unsafe or not a string.
+	 */
+	public static function sanitize_value( $value ) {
+		return is_string( $value ) && preg_match( self::VALUE_PATTERN, $value ) ? $value : '';
+	}
+
+	/**
+	 * Sanitize the style settings of this plugin's Elementor widgets before Elementor turns them into CSS.
+	 *
+	 * Content settings stay as they are, because style controls can depend on them.
+	 *
+	 * @param \Elementor\Core\Files\CSS\Post $post_css CSS file being generated.
+	 * @param \Elementor\Element_Base        $element  Element being parsed.
+	 *
+	 * @return void
+	 */
+	public static function sanitize_elementor_element( $post_css, $element ) {
+		if ( ! self::is_plugin_widget( $element ) ) {
+			return;
+		}
+
+		$controls = $element->get_controls();
+		foreach ( $element->get_settings() as $name => $value ) {
+			$control = preg_replace( '/_(?:widescreen|laptop|tablet_extra|tablet|mobile_extra|mobile)$/', '', $name );
+			if ( ! empty( $controls[ $control ]['selectors'] ) || ! empty( $controls[ $control ]['groupType'] ) ) {
+				$element->set_settings( $name, self::sanitize_setting( $value, $name ) );
+			}
+		}
+	}
+
+	/**
+	 * Check if an Elementor element is one of this plugin's widgets.
+	 *
+	 * @param \Elementor\Element_Base $element Element to check.
+	 *
+	 * @return bool
+	 */
+	private static function is_plugin_widget( $element ) {
+		foreach ( self::ELEMENTOR_WIDGETS as $widget ) {
+			if ( $element instanceof $widget ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Copy page builder settings for use in a CSS template, with every value that is not safe in CSS emptied.
+	 *
+	 * Font families keep their commas, so font stacks still work.
 	 *
 	 * @param object $settings Module settings.
 	 *
@@ -70,12 +132,13 @@ class Orbit_Fox_Css {
 		if ( ! is_string( $value ) ) {
 			return $value;
 		}
+		if ( 'url' === $key ) {
+			return esc_url_raw( $value );
+		}
 		if ( in_array( $key, array( 'family', 'font_family' ), true ) ) {
 			return implode( ', ', array_filter( array_map( array( __CLASS__, 'sanitize_font_name' ), explode( ',', $value ) ), 'strlen' ) );
 		}
 
-		$value = trim( $value );
-
-		return preg_match( self::VALUE_PATTERN, $value ) ? $value : '';
+		return self::sanitize_value( $value );
 	}
 }

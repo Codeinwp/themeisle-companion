@@ -314,12 +314,36 @@ class Login_Customizer_OBFX_Module extends Orbit_Fox_Module_Abstract {
 	}
 
 	/**
+	 * Get the settings with every value safe to print in CSS. An unsafe value falls back to its default.
+	 *
+	 * @return array<string, bool|int|string>
+	 */
+	private function get_css_settings() {
+		$settings = $this->get_settings();
+
+		foreach ( OBFX_Login_Values::get_defaults() as $key => $default_value ) {
+			if ( ! is_string( $settings[ $key ] ) || $settings[ $key ] === '' ) {
+				continue;
+			}
+			if ( OBFX_Login_Values::SCHEMA[ $key ]['type'] === OBFX_Login_Values::VALUE_TYPE_URL ) {
+				$settings[ $key ] = esc_url_raw( $settings[ $key ] );
+				continue;
+			}
+
+			$value            = Orbit_Fox_Css::sanitize_value( $settings[ $key ] );
+			$settings[ $key ] = $value === '' ? $default_value : $value;
+		}
+
+		return $settings;
+	}
+
+	/**
 	 * Get the css for the login page.
 	 * 
 	 * @return string
 	 */
 	private function get_css() {
-		$options = $this->get_settings();
+		$options = $this->get_css_settings();
 
 
 		$logo_selector = '.login h1 a, .login .wp-login-logo a';
@@ -331,7 +355,7 @@ class Login_Customizer_OBFX_Module extends Orbit_Fox_Module_Abstract {
 		if ( $options['disable_logo'] === true ) {
 			$css[ $logo_selector ]['display'] = 'none';
 		} elseif ( $options['custom_logo_url'] ) {
-			$css[ $logo_selector ]['background-image'] = 'url(' . $options['custom_logo_url'] . ')';
+			$css[ $logo_selector ]['background-image'] = 'url("' . $options['custom_logo_url'] . '")';
 		}
 
 		$css[':root'] = array();
@@ -340,7 +364,7 @@ class Login_Customizer_OBFX_Module extends Orbit_Fox_Module_Abstract {
 			$css[':root']['--obfx-login-bg-color'] = $options['page_bg_color'];
 		}
 		if ( $options['page_bg_image'] ) {
-			$css[':root']['--obfx-login-bg-image']        = 'url(' . $options['page_bg_image'] . ')';
+			$css[':root']['--obfx-login-bg-image']        = 'url("' . $options['page_bg_image'] . '")';
 			$css[':root']['--obfx-login-bg-position']     = $options['page_bg_image_position'];
 			$css[':root']['--obfx-login-bg-size']         = $options['page_bg_image_size'];
 			$css[':root']['--obfx-login-bg-repeat']       = $options['page_bg_image_repeat'];
@@ -455,7 +479,7 @@ class Login_Customizer_OBFX_Module extends Orbit_Fox_Module_Abstract {
 	 * @return string
 	 */
 	private function get_checkbox_icon_content() {
-		$options = $this->get_settings();
+		$options = $this->get_css_settings();
 
 		$svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="%s" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-check-icon lucide-check"><path d="M20 6 9 17l-5-5"/></svg>';
 

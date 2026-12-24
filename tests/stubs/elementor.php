@@ -161,6 +161,13 @@ namespace Elementor {
 			protected $data;
 
 			/**
+			 * Registered controls, keyed by name.
+			 *
+			 * @var array<string, array{selectors?: array<string, string>, groupType?: string}>
+			 */
+			public $controls = array();
+
+			/**
 			 * @param array<string, mixed> $settings Widget settings.
 			 * @param array<string, mixed> $data     Widget data.
 			 */
@@ -232,6 +239,21 @@ namespace Elementor {
 			 */
 			public function get_data( string $item ) {
 				return isset( $this->data[ $item ] ) ? $this->data[ $item ] : null;
+			}
+
+			/**
+			 * @return array<string, array{selectors?: array<string, string>, groupType?: string}>
+			 */
+			public function get_controls(): array {
+				return $this->controls;
+			}
+
+			/**
+			 * @param string $key   Setting name.
+			 * @param mixed  $value Setting value.
+			 */
+			public function set_settings( string $key, $value ): void {
+				$this->settings[ $key ] = $value;
 			}
 
 			/**
