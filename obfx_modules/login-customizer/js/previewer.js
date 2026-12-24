@@ -51,7 +51,10 @@ class OBFXLoginCustomizerPreview {
    * @return {string} A CSS url() that the address cannot close.
    */
   getCSSUrl(url) {
-    const encoded = String(url).replace(/[\s"'()\\;<>{}]/g, (char) => `%${char.charCodeAt(0).toString(16).padStart(2, "0")}`);
+    const encoded = String(url).replace(/[\s"'()\\;<>{}]/g, (char) =>
+      // encodeURIComponent() keeps quotes and parentheses.
+      encodeURIComponent(char).replace(/['()]/, (kept) => `%${kept.charCodeAt(0).toString(16)}`)
+    );
 
     return `url(${encoded})`;
   }

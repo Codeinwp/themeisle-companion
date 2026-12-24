@@ -86,7 +86,18 @@ describe( 'login customizer preview', () => {
 		const url = 'https://example.com/a);color:red;x:url(b';
 		const css = preview( { page_bg_image: url, custom_logo_url: url } ).textContent;
 
-		expect( css.split( 'url(https://example.com/a%29%3bcolor:red%3bx:url%28b);' ) ).toHaveLength( 3 );
+		expect( css.split( 'url(https://example.com/a%29%3Bcolor:red%3Bx:url%28b);' ) ).toHaveLength( 3 );
+	} );
+
+	it.each( [
+		[ 'a\u2003b.png', 'a%E2%80%83b.png' ],
+		[ "a\u202f'b'.png", 'a%E2%80%AF%27b%27.png' ],
+		[ 'a\u00a0b.png', 'a%C2%A0b.png' ],
+	] )( 'keeps the address of the file %j', ( file, encoded ) => {
+		const url = `https://example.com/${ file }`;
+		const css = preview( { page_bg_image: url, custom_logo_url: url } ).textContent;
+
+		expect( css.split( `url(https://example.com/${ encoded });` ) ).toHaveLength( 3 );
 	} );
 
 	it( 'prints the logo title as text', () => {
