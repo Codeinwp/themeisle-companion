@@ -2,7 +2,7 @@
 **Contributors:** [themeisle](https://profiles.wordpress.org/themeisle/), [codeinwp](https://profiles.wordpress.org/codeinwp/), [rodicaelena](https://profiles.wordpress.org/rodicaelena/), [baicusandrei](https://profiles.wordpress.org/baicusandrei/), [hardeepasrani](https://profiles.wordpress.org/hardeepasrani/)  
 **Tags:** duplicate page, cookie notice, share buttons, login customizer, svg support  
 **Requires at least:** 5.3  
-**Tested up to:** 7.1  
+**Tested up to:** 7.2  
 **Requires PHP:** 7.4  
 **Stable tag:** trunk  
 **License:** GPLv2 or later  
@@ -152,6 +152,14 @@ Activating the Orbit Fox plugin is just like any other plugin. If you've uploade
 7. Custom Fonts
 
 ## Changelog ##
+
+##### [Version 3.0.16](https://github.com/Codeinwp/themeisle-companion/compare/v3.0.15...v3.0.16) (2026-12-24)
+
+- Fixed Editors injecting arbitrary CSS through Custom Fonts names on front-end pages.
+- Updated dependencies
+
+
+
 
 ##### [Version 3.0.15](https://github.com/Codeinwp/themeisle-companion/compare/v3.0.14...v3.0.15) (2026-12-02)
 
