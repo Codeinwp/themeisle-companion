@@ -60,7 +60,10 @@ class Custom_Fonts_Public {
 				if ( ! is_object( $term ) || ! property_exists( $term, 'name' ) ) {
 					return $this->fonts;
 				}
-				$this->fonts[] = $term->name;
+				$name = Orbit_Fox_Css::sanitize_font_name( $term->name );
+				if ( '' !== $name && ! in_array( $name, $this->fonts, true ) ) {
+					$this->fonts[] = $name;
+				}
 			}
 		}
 		
@@ -104,11 +107,16 @@ class Custom_Fonts_Public {
 			)
 		);
 		$font_links = array();
+		$name       = Orbit_Fox_Css::sanitize_font_name( $name );
 		if ( ! empty( $terms ) ) {
 			
 			foreach ( $terms as $term ) {
-				if ( $term->name == $name ) {
-					$font_links[ $term->name ] = Custom_Fonts_Admin::get_font_links( $term->term_id );
+				if ( Orbit_Fox_Css::sanitize_font_name( $term->name ) !== $name ) {
+					continue;
+				}
+				// A font stored under this exact name wins over one that only matches once cleaned.
+				if ( $term->name === $name || ! isset( $font_links[ $name ] ) ) {
+					$font_links[ $name ] = Custom_Fonts_Admin::get_font_links( $term->term_id );
 				}
 			}
 		}
@@ -129,27 +137,27 @@ class Custom_Fonts_Public {
 		$fonts = $this->get_links_by_name( $font );
 		
 		foreach ( $fonts as $font => $links ) :
-			$css  = '@font-face { font-family:' . esc_attr( $font ) . ';';
+			$css  = '@font-face { font-family:"' . esc_attr( $font ) . '";';
 			$css .= 'src:';
 			$arr  = array();
 			if ( $links['font_woff_2'] ) {
-				$arr[] = 'url(' . esc_url( $links['font_woff_2'] ) . ") format('woff2')";
+				$arr[] = Orbit_Fox_Css::url( $links['font_woff_2'] ) . " format('woff2')";
 			}
 			if ( $links['font_woff'] ) {
-				$arr[] = 'url(' . esc_url( $links['font_woff'] ) . ") format('woff')";
+				$arr[] = Orbit_Fox_Css::url( $links['font_woff'] ) . " format('woff')";
 			}
 			if ( $links['font_ttf'] ) {
-				$arr[] = 'url(' . esc_url( $links['font_ttf'] ) . ") format('truetype')";
+				$arr[] = Orbit_Fox_Css::url( $links['font_ttf'] ) . " format('truetype')";
 			}
 			if ( $links['font_otf'] ) {
-				$arr[] = 'url(' . esc_url( $links['font_otf'] ) . ") format('opentype')";
+				$arr[] = Orbit_Fox_Css::url( $links['font_otf'] ) . " format('opentype')";
 			}
 			if ( $links['font_svg'] ) {
-				$arr[] = 'url(' . esc_url( $links['font_svg'] ) . '#' . esc_attr( strtolower( str_replace( ' ', '_', $font ) ) ) . ") format('svg')";
+				$arr[] = Orbit_Fox_Css::url( $links['font_svg'] . '#' . strtolower( str_replace( ' ', '_', $font ) ) ) . " format('svg')";
 			}
 			$css .= join( ', ', $arr );
 			$css .= ';';
-			$css .= 'font-display: ' . esc_attr( $links['font-display'] ) . ';';
+			$css .= 'font-display: ' . ( in_array( $links['font-display'], Custom_Fonts_Admin::FONT_DISPLAY_VALUES, true ) ? $links['font-display'] : 'swap' ) . ';';
 			$css .= '}';
 		endforeach;
 		
@@ -175,10 +183,11 @@ class Custom_Fonts_Public {
 		if ( ! defined( 'NEVE_VERSION' ) ) {
 			return false;
 		}
+		$names      = array( $deleted_term->name, Orbit_Fox_Css::sanitize_font_name( $deleted_term->name ) );
 		$theme_mods = array( 'neve_body_font_family', 'neve_headings_font_family', 'primary-menu_component_font_family', 'footer_copyright_component_font_family' );
 		foreach ( $theme_mods as $theme_mod ) {
 			$value = get_theme_mod( $theme_mod );
-			if ( $value === $deleted_term->name ) {
+			if ( in_array( $value, $names, true ) ) {
 				set_theme_mod( $theme_mod, '' );
 			}
 		}
@@ -206,7 +215,8 @@ class Custom_Fonts_Public {
 			}
 		}
 		
-		return array_merge( $bb_fonts, $custom_fonts );
+		// Not array_merge(), which renumbers font names made of digits only.
+		return array_replace( $bb_fonts, $custom_fonts );
 	}
 	
 	/**

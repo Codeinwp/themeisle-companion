@@ -48,7 +48,7 @@ if ( ! function_exists( 'hestia_ribbon' ) ) :
 		$default                  = ( current_user_can( 'edit_theme_options' ) ? get_template_directory_uri() . '/assets/img/contact.jpg' : false );
 		$hestia_ribbon_background = get_theme_mod( 'hestia_ribbon_background', $default );
 		if ( ! empty( $hestia_ribbon_background ) ) {
-			$section_style .= 'background-image: url( ' . esc_url( $hestia_ribbon_background ) . ');';
+			$section_style .= 'background-image: ' . Orbit_Fox_Css::url( $hestia_ribbon_background ) . ';';
 		}
 		$section_style = 'style="' . esc_attr( $section_style ) . '"';
 

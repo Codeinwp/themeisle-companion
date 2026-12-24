@@ -23,7 +23,8 @@ if ( ! empty( $columns ) ) {
 				$link  = $service->link; //phpcs:ignore WordPress.WP.GlobalVariablesOverride.OverrideProhibited
 
 		if ( ! empty( $icon ) ) {
-			$icon_color = ! empty( $service->icon_color ) ? '#' . $service->icon_color : '#d6d6d6';
+			$icon_color = ! empty( $service->icon_color ) ? Orbit_Fox_Css::sanitize_value( $service->icon_color ) : '';
+			$icon_color = '#' . ( $icon_color !== '' ? $icon_color : 'd6d6d6' );
 			echo '<div class="obfx-service-icon" style="color:' . esc_attr( $icon_color ) . '"><i class="' . esc_attr( $icon ) . '"></i></div>';
 		}
 		if ( ! empty( $title ) ) {

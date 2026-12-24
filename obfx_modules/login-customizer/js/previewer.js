@@ -13,19 +13,60 @@ class OBFXLoginCustomizerPreview {
   }
 
   update(values) {
-    this.css.innerHTML = this.generateCSS(values);
+    this.css.textContent = this.generateCSS(values);
     this.updateMarkup(values);
   }
 
+  /**
+   * Mirrors Orbit_Fox_Css::sanitize_value().
+   *
+   * @param {string} value CSS value.
+   * @return {boolean} Whether the value stays inside its declaration.
+   */
+  isSafeValue(value) {
+    let rest = value;
+    while (/\([^()]*\)/.test(rest)) {
+      rest = rest.replace(/\([^()]*\)/g, "");
+    }
+
+    return !/[()]/.test(rest) && !/[{}[\];:"'\\<>@]|\/\*|url\(/i.test(value);
+  }
+
+  /**
+   * @param {Record<string, boolean|number|string>} values Login Customizer settings.
+   * @return {Record<string, boolean|number|string>} The settings, with the default in place of each value that is unsafe in CSS.
+   */
+  getSafeValues(values) {
+    return Object.fromEntries(
+      Object.entries(values).map(([key, value]) => {
+        const isSafe = ["boolean", "number"].includes(typeof value) || (typeof value === "string" && this.isSafeValue(value));
+
+        return [key, isSafe ? value : OBFXData.defaultValues[key]];
+      })
+    );
+  }
+
+  /**
+   * @param {string} url Address to load.
+   * @return {string} A CSS url() that the address cannot close.
+   */
+  getCSSUrl(url) {
+    const encoded = String(url).replace(/[\s"'()\\;<>{}]/g, (char) =>
+      // encodeURIComponent() keeps quotes and parentheses.
+      encodeURIComponent(char).replace(/['()]/, (kept) => `%${kept.charCodeAt(0).toString(16)}`)
+    );
+
+    return `url(${encoded})`;
+  }
+
   generateCSS(values) {
+    const { custom_logo_url, page_bg_image } = values;
     const {
       disable_logo,
-      custom_logo_url,
       logo_width,
       logo_height,
       logo_bottom_margin,
       page_bg_color,
-      page_bg_image,
       page_bg_image_position,
       page_bg_image_size,
       page_bg_image_repeat,
@@ -81,12 +122,12 @@ class OBFXLoginCustomizerPreview {
            
       show_remember_me,
       show_language_switcher,
-    } = values;
+    } = this.getSafeValues(values);
 
     let css = `
 html body.login {
   --obfx-login-bg-color: ${page_bg_color};
-  ${page_bg_image ? `--obfx-login-bg-image: url(${page_bg_image});` : ""}
+  ${page_bg_image ? `--obfx-login-bg-image: ${this.getCSSUrl(page_bg_image)};` : ""}
   --obfx-login-bg-position: ${page_bg_image_position};
   --obfx-login-bg-size: ${page_bg_image_size};
   --obfx-login-bg-repeat: ${page_bg_image_repeat};
@@ -147,7 +188,7 @@ html body.login {
 
 html .login h1 a, html .login .wp-login-logo a {
   ${disable_logo ? "display: none;" : "display: block;"}
-  ${!!custom_logo_url ? `background-image: url(${custom_logo_url});` : ""}
+  ${!!custom_logo_url ? `background-image: ${this.getCSSUrl(custom_logo_url)};` : ""}
 }`;
 
     css += `
@@ -177,7 +218,7 @@ html .privacy-policy-link { ${show_privacy_policy === false ? "display: none;" :
 
     if( logo ) {
       logo.href = logo_url;
-      logo.innerHTML = logo_title;
+      logo.textContent = logo_title;
     }
   }
 

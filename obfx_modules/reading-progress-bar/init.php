@@ -76,7 +76,8 @@ class Reading_Progress_Bar_OBFX_Module extends Orbit_Fox_Module_Abstract {
 	 * @return void
 	 */
 	private function render_inline_styles() {
-		$color          = $this->get_option( 'color' );
+		$color          = Orbit_Fox_Css::sanitize_value( $this->get_option( 'color' ) );
+		$color          = $color === '' ? $this->get_options_defaults()['color'] : $color;
 		$mobile_size    = absint( $this->get_option( 'mobile_size' ) );
 		$size           = absint( $this->get_option( 'size' ) );
 		$position       = absint( $this->get_option( 'position' ) );
