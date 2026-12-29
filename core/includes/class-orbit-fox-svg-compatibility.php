@@ -227,7 +227,7 @@ class Orbit_Fox_Svg_Compatibility {
 	 *
 	 * @return void
 	 */
-	private static function sanitize_stored_file( $file, $sanitize_file ) {
+	public static function sanitize_stored_file( $file, $sanitize_file ) {
 		if ( ! is_file( $file ) || ! self::is_svg_name( wp_basename( $file ) ) ) {
 			return;
 		}

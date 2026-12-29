@@ -285,6 +285,36 @@ class Test_Svg_Upload_Paths extends WP_UnitTestCase {
 		$this->assertFalse( file_exists( $file ) );
 	}
 
+	/**
+	 * @dataProvider svg_modules
+	 */
+	public function test_copied_svg_is_sanitized_without_add_attachment( string $module_class ): void {
+		$this->enable_module( $module_class );
+
+		$this->assertSanitizedFile( $this->import_without_add_attachment( self::MALICIOUS_SVG ) );
+	}
+
+	/**
+	 * @dataProvider svg_modules
+	 */
+	public function test_copied_svg_the_sanitizer_rejects_is_deleted_without_add_attachment( string $module_class ): void {
+		$this->enable_module( $module_class );
+
+		$file = $this->import_without_add_attachment( '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script>' );
+
+		$this->assertFalse( file_exists( $file ) );
+	}
+
+	/**
+	 * @dataProvider svg_modules
+	 */
+	public function test_copied_clean_svg_is_kept_without_add_attachment_or_current_user( string $module_class ): void {
+		$this->enable_module( $module_class );
+		wp_set_current_user( 0 );
+
+		$this->assertSanitizedFile( $this->import_without_add_attachment( '<svg xmlns="http://www.w3.org/2000/svg"><circle r="5"/></svg>' ) );
+	}
+
 	public function test_font_face_upload_stores_sanitized_svg(): void {
 		if ( ! class_exists( 'WP_REST_Font_Faces_Controller' ) ) {
 			$this->markTestSkipped( 'The font library REST routes need WordPress 6.5.' );
@@ -385,6 +415,25 @@ class Test_Svg_Upload_Paths extends WP_UnitTestCase {
 				),
 			)
 		);
+	}
+
+	/**
+	 * Copy an SVG into uploads and attach it as WP All Import does, with every add_attachment action removed.
+	 *
+	 * @return string Path of the copied file.
+	 */
+	private function import_without_add_attachment( string $svg ): string {
+		remove_all_actions( 'add_attachment' );
+
+		$dir           = wp_upload_dir()['path'];
+		$file          = $dir . '/' . wp_unique_filename( $dir, 'imported.svg' );
+		$this->files[] = $file;
+		file_put_contents( $file, $svg );
+		$attachment_id = wp_insert_attachment( array( 'post_mime_type' => 'image/svg+xml' ), $file );
+
+		$this->assertSame( $file, get_attached_file( $attachment_id ) );
+
+		return $file;
 	}
 
 	/**
