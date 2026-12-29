@@ -428,6 +428,17 @@ class Custom_Fonts_Admin {
 	}
 
 	/**
+	 * Sanitize an SVG when its path is saved on an attachment.
+	 *
+	 * @param string $file Path to the attached file.
+	 *
+	 * @return string The path unchanged, or an empty string for a rejected file.
+	 */
+	public function sanitize_attached_file( $file ) {
+		return Orbit_Fox_Svg_Compatibility::sanitize_attached_path( $file, $this->file_sanitizer() );
+	}
+
+	/**
 	 * Refuse SVG bits for wp_upload_bits() that are unsafe as given, and sanitize the written file once the request ends.
 	 *
 	 * @param array{name: string, bits: string, time: string|null}|string $upload_bits Upload data, or an earlier callback's error message.

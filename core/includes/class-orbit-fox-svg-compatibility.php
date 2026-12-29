@@ -139,6 +139,22 @@ class Orbit_Fox_Svg_Compatibility {
 	}
 
 	/**
+	 * Sanitize an SVG when its path is saved on an attachment.
+	 *
+	 * Covers importers such as WP All Import, which remove every add_attachment action before inserting the attachment.
+	 *
+	 * @param string                 $file          Path to the attached file, absolute or relative to the uploads directory.
+	 * @param callable(string): bool $sanitize_file Sanitizes an SVG file in place; false when it can not.
+	 *
+	 * @return string The path unchanged, or an empty string for a rejected file, so core stores no path to it.
+	 */
+	public static function sanitize_attached_path( $file, $sanitize_file ) {
+		$path = is_file( $file ) ? $file : path_join( wp_get_upload_dir()['basedir'], $file );
+
+		return self::sanitize_stored_file( $path, $sanitize_file ) ? $file : '';
+	}
+
+	/**
 	 * Refuse an SVG that wp_upload_bits() would write unless its bits are safe as given, and sanitize the written file once the request ends.
 	 *
 	 * wp_upload_bits() writes the bits as given, and the file is public until sanitized; its callers (XML-RPC) can also bail out
@@ -225,16 +241,16 @@ class Orbit_Fox_Svg_Compatibility {
 	 * @param string                 $file          Absolute file path.
 	 * @param callable(string): bool $sanitize_file Sanitizes an SVG file in place; false when it can not.
 	 *
-	 * @return void
+	 * @return bool False when the file was rejected.
 	 */
 	private static function sanitize_stored_file( $file, $sanitize_file ) {
-		if ( ! is_file( $file ) || ! self::is_svg_name( wp_basename( $file ) ) ) {
-			return;
+		if ( ! is_file( $file ) || ! self::is_svg_name( wp_basename( $file ) ) || call_user_func( $sanitize_file, $file ) ) {
+			return true;
 		}
 
-		if ( ! call_user_func( $sanitize_file, $file ) ) {
-			wp_delete_file( $file );
-		}
+		wp_delete_file( $file );
+
+		return false;
 	}
 
 	/**

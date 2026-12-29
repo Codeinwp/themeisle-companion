@@ -12,6 +12,8 @@ class Test_Svg_Upload_Paths extends WP_UnitTestCase {
 
 	const MALICIOUS_SVG = '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script><circle r="5"/></svg>';
 
+	const BROKEN_SVG = '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script>';
+
 	/**
 	 * @var list<string>
 	 */
@@ -285,6 +287,84 @@ class Test_Svg_Upload_Paths extends WP_UnitTestCase {
 		$this->assertFalse( file_exists( $file ) );
 	}
 
+	/**
+	 * @dataProvider svg_modules
+	 */
+	public function test_copied_svg_is_sanitized_without_add_attachment( string $module_class ): void {
+		$this->enable_module( $module_class );
+
+		$attachment_id = $this->import_without_add_attachment( self::MALICIOUS_SVG );
+
+		$this->assertSanitizedFile( get_attached_file( $attachment_id ) );
+	}
+
+	/**
+	 * @dataProvider svg_modules
+	 */
+	public function test_copied_svg_the_sanitizer_rejects_is_deleted_without_add_attachment( string $module_class ): void {
+		$this->enable_module( $module_class );
+
+		$attachment_id = $this->import_without_add_attachment( self::BROKEN_SVG );
+
+		$this->assertFalse( file_exists( end( $this->files ) ) );
+		$this->assertEmpty( get_attached_file( $attachment_id ) );
+	}
+
+	/**
+	 * @dataProvider svg_modules
+	 */
+	public function test_copied_svg_is_sanitized_without_add_attachment_or_current_user( string $module_class ): void {
+		$this->enable_module( $module_class );
+		wp_set_current_user( 0 );
+
+		$attachment_id = $this->import_without_add_attachment( self::MALICIOUS_SVG );
+
+		$this->assertSanitizedFile( get_attached_file( $attachment_id ) );
+	}
+
+	/**
+	 * Each module, with the new path given as absolute and as relative to the uploads directory.
+	 *
+	 * @return array<string, array{0: class-string<Orbit_Fox_Module_Abstract>, 1: bool}>
+	 */
+	public function svg_modules_and_path_forms(): array {
+		$cases = array();
+		foreach ( $this->svg_modules() as $label => $module ) {
+			$cases[ $label . ', absolute path' ] = array( $module[0], false );
+			$cases[ $label . ', relative path' ] = array( $module[0], true );
+		}
+
+		return $cases;
+	}
+
+	/**
+	 * @dataProvider svg_modules_and_path_forms
+	 */
+	public function test_svg_set_on_existing_attachment_is_sanitized( string $module_class, bool $is_relative ): void {
+		$this->enable_module( $module_class );
+		$attachment_id = wp_insert_attachment( array( 'post_mime_type' => 'image/svg+xml' ), 'previous.svg' );
+		$file          = $this->copy_svg( self::MALICIOUS_SVG );
+
+		update_attached_file( $attachment_id, $is_relative ? _wp_relative_upload_path( $file ) : $file );
+
+		$this->assertSame( $file, get_attached_file( $attachment_id ) );
+		$this->assertSanitizedFile( $file );
+	}
+
+	/**
+	 * @dataProvider svg_modules_and_path_forms
+	 */
+	public function test_rejected_svg_set_on_existing_attachment_leaves_no_path( string $module_class, bool $is_relative ): void {
+		$this->enable_module( $module_class );
+		$attachment_id = wp_insert_attachment( array( 'post_mime_type' => 'image/svg+xml' ), 'previous.svg' );
+		$file          = $this->copy_svg( self::BROKEN_SVG );
+
+		update_attached_file( $attachment_id, $is_relative ? _wp_relative_upload_path( $file ) : $file );
+
+		$this->assertFalse( file_exists( $file ) );
+		$this->assertEmpty( get_attached_file( $attachment_id ) );
+	}
+
 	public function test_font_face_upload_stores_sanitized_svg(): void {
 		if ( ! class_exists( 'WP_REST_Font_Faces_Controller' ) ) {
 			$this->markTestSkipped( 'The font library REST routes need WordPress 6.5.' );
@@ -385,6 +465,31 @@ class Test_Svg_Upload_Paths extends WP_UnitTestCase {
 				),
 			)
 		);
+	}
+
+	/**
+	 * Copy an SVG into uploads and attach it as WP All Import does, with every add_attachment action removed.
+	 *
+	 * @return int Attachment ID.
+	 */
+	private function import_without_add_attachment( string $svg ): int {
+		remove_all_actions( 'add_attachment' );
+
+		return wp_insert_attachment( array( 'post_mime_type' => 'image/svg+xml' ), $this->copy_svg( $svg ) );
+	}
+
+	/**
+	 * Write an SVG into uploads without any upload hook.
+	 *
+	 * @return string Path of the file.
+	 */
+	private function copy_svg( string $svg ): string {
+		$dir           = wp_upload_dir()['path'];
+		$file          = $dir . '/' . wp_unique_filename( $dir, 'imported.svg' );
+		$this->files[] = $file;
+		file_put_contents( $file, $svg );
+
+		return $file;
 	}
 
 	/**
