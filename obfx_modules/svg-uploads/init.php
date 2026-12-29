@@ -82,6 +82,7 @@ class Svg_Uploads_OBFX_Module extends Orbit_Fox_Module_Abstract {
 		$this->loader->add_filter( 'wp_handle_upload_prefilter', $this, 'sanitize_uploaded_file' );
 		$this->loader->add_filter( 'wp_handle_sideload_prefilter', $this, 'sanitize_uploaded_file' );
 		$this->loader->add_action( 'add_attachment', $this, 'sanitize_new_attachment' );
+		$this->loader->add_filter( 'update_attached_file', $this, 'sanitize_attached_file' );
 		$this->loader->add_filter( 'wp_upload_bits', $this, 'sanitize_upload_bits_file' );
 		$this->loader->add_filter( 'wp_check_filetype_and_ext', $this, 'adjust_filetype_extension', 100, 4 );
 		// After adjust_filetype_extension(), which would put back a type cleared for an unsanitizable file.
@@ -109,6 +110,17 @@ class Svg_Uploads_OBFX_Module extends Orbit_Fox_Module_Abstract {
 	 */
 	public function sanitize_new_attachment( $attachment_id ) {
 		Orbit_Fox_Svg_Compatibility::sanitize_attachment_file( (int) $attachment_id, $this->file_sanitizer() );
+	}
+
+	/**
+	 * Sanitize an SVG when its path is saved on an attachment.
+	 *
+	 * @param string $file Path to the attached file.
+	 *
+	 * @return string The path unchanged, or an empty string for a rejected file.
+	 */
+	public function sanitize_attached_file( $file ) {
+		return Orbit_Fox_Svg_Compatibility::sanitize_attached_path( $file, $this->file_sanitizer() );
 	}
 
 	/**
