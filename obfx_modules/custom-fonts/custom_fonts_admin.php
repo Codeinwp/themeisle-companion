@@ -430,16 +430,12 @@ class Custom_Fonts_Admin {
 	/**
 	 * Sanitize an SVG when its path is saved on an attachment.
 	 *
-	 * Covers importers such as WP All Import, which remove every add_attachment action before inserting the attachment.
-	 *
 	 * @param string $file Path to the attached file.
 	 *
-	 * @return string The path, unchanged.
+	 * @return string The path unchanged, or an empty string for a rejected file.
 	 */
 	public function sanitize_attached_file( $file ) {
-		Orbit_Fox_Svg_Compatibility::sanitize_stored_file( $file, $this->file_sanitizer() );
-
-		return $file;
+		return Orbit_Fox_Svg_Compatibility::sanitize_attached_path( $file, $this->file_sanitizer() );
 	}
 
 	/**
